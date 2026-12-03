@@ -14,8 +14,10 @@
     :root {
       --bg-app: #0c0e1a;
       --bg-surface: #15192b;
-      --bg-card: #1c223b;
-      --bg-header: #121626;
+   /* --bg-card: #1c223b;
+      --bg-header: #121626;*/
+      --bg-card: #11a1a2e;      
+      --bg-header: #16213e;
       --bg-hover: #232a47;
       --bg-input: #101424;
 
@@ -242,7 +244,7 @@
       border-radius: 8px;
       border: 1px solid var(--border-subtle);
       margin-left: auto;
-      font-size: 13.5px;
+      /*font-size: 13.5px;*/
     }
 
     #currentLive b {
@@ -1023,787 +1025,697 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>
     // ==========================================================================
-    // 1. CẤU HÌNH, THAM CHIẾU DOM & TRẠNG THÁI
+    // KHỐI KHỞI TẠO 1: CẤU HÌNH HỆ THỐNG & BIẾN TRẠNG THÁI TOÀN CỤC
     // ==========================================================================
-    const STREAM_BOARD_LIMITS = {
-      CHAT: { max: 2000, batch: 200 },
-      GIFTS: { max: 500, batch: 100 },
-      ACTIONS: { max: 1000, batch: 100 }
+    const UI_CONFIG = {
+      CHAT: {
+        MAX: 2000,
+        BATCH: 200
+      },
+      GIFTS: {
+        MAX: 500,
+        BATCH: 100
+      },
+      ACTIONS: {
+        MAX: 1000,
+        BATCH: 100
+      }
     };
-
-    const CONNECTOR_V25_EVENTS = Object.freeze({
-      ROOM_USER: 'roomUser',
-      MEMBER: 'member',
-      CHAT: 'chat',
-      GIFT: 'gift',
-      LIKE: 'like',
-      FOLLOW: 'follow',
-      SHARE: 'share',
-      STREAM_END: 'streamEnd'
-    });
-
-    const boardElements = {
-      chatContainer: document.getElementById('chat'),
-      requestContainer: document.getElementById('request'),
-      giftsContainer: document.getElementById('gifts'),
-      actionsContainer: document.getElementById('actions'),
-      scrollAreas: document.querySelectorAll('.scroll-list'),
-      streamerBanner: document.getElementById('currentLive'),
-      connectionStatus: document.getElementById('stateText'),
-      roomMetrics: document.getElementById('roomStats'),
-      streamerInput: document.getElementById('username'),
-      toggleIdBtn: document.getElementById('showId'),
-      toggleTimeBtn: document.getElementById('hideTime'),
-      toggleThemeBtn: document.getElementById('theme'),
-      themeSvgPath: document.getElementById('themeIconSvg'),
-      themeTextLabel: document.getElementById('themeLabel'),
-      connectBtn: document.getElementById('connect'),
-      clearBtn: document.getElementById('clear'),
-      giftsRankBtn: document.getElementById('showGiftsRank'),
-      likesRankBtn: document.getElementById('showLikesRank')
-    };
-
-    const readerState = {
-      showUserId: false,
-      showTimestamp: false,
-      useLightMode: false,
-      targetWatchUser: '',
-      localizedGiftMap: {},
-      viewers: 0,
-      likes: 0,
-      diamonds: 0,
-      memberQueueDelayMs: 0,
-      giftScores: {},
-      likeScores: {}
-    };
-
-    const UI_SVGS = {
-      pin: `<svg viewBox="0 0 24 24"><path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2zm-2 0l-1 1-1-1V4h2v8z"/></svg>`,
-      trash: `<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
-      unchecked: `<svg viewBox="0 0 24 24"><path d="M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>`,
-      checked: `<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
-      moon: `<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>`,
-      sun: `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>`
-    };
-
-    const proxyEndpoint = location.protocol === 'file:' ? 'https://tiktok-chat-reader.zerody.one/' : undefined;
-
+    // Khai báo các đối tượng DOM chính
+    const chatDiv = document.getElementById('chat');
+    const reqDiv = document.getElementById('request');
+    const giftsDiv = document.getElementById('gifts');
+    const actionsDiv = document.getElementById('actions');
+    const chatContainers = document.querySelectorAll('.scroll-list');
+    const currentLiveDiv = document.getElementById('currentLive');
+    const stateText = document.getElementById('stateText');
+    const usernameInput = document.getElementById('username');
+    const showIdBtn = document.getElementById('showId');
+    const hideTimeBtn = document.getElementById('hideTime');
+    const themeBtn = document.getElementById('theme');
+    const themeIconSvg = document.getElementById('themeIconSvg');
+    const themeLabel = document.getElementById('themeLabel');
+    // Biến lưu trữ cấu hình hiển thị và theo dõi người dùng
+    let showIdEnabled = false;
+    let showTimeEnabled = false;
+    let isLightTheme = false;
+    let watchUsername = '';
+    let giftDictionaryMap = {};
+    // Số liệu thống kê thời gian thực của phòng LIVE
+    let viewerCount = 0;
+    let likeCount = 0;
+    let diamondsCount = 0;
+    let totalUser = 0;
+    // Biến lưu trữ cấu trúc Dữ liệu Xếp hạng trong bộ nhớ RAM
+    let giftsRankMap = {};
+    let likesRankMap = {};
+    // Các tài nguyên đồ họa SVG nội tại
+    const pinIcon = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2zm-2 0l-1 1-1-1V4h2v8z"/></svg>`;
+    const trashIcon = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`;
+    const checkboxUnchecked = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>`;
+    const checkboxChecked = `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`;
+    const moonIconPath = `<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>`;
+    const sunIconPath = `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>`;
+    let backendUrl = location.protocol === 'file:' ? "https://tiktok-chat-reader.zerody.one/" : undefined;
     // ==========================================================================
-    // 2. BRIDGE KẾT NỐI SOCKET CHO TIKTOK-LIVE-CONNECTOR v2.5.0
+    // KHỐI KHỞI TẠO 2: ĐIỀU PHỐI KẾT NỐI TIKTOK PROXY
     // ==========================================================================
-    class ConnectorSocketBridge {
-      constructor(serverUrl) {
+    class TikTokIOConnection {
+      constructor(backendUrl) {
         this.socket = typeof window.io === 'function'
-          ? window.io(serverUrl)
+          ? window.io(backendUrl)
           : { on() {}, once() {}, off() {}, emit() {} };
-        this.streamerId = null;
-        this.connectorOptions = null;
-
+        this.uniqueId = null;
+        this.options = null;
         this.socket.on('connect', () => {
-          if (this.streamerId) {
-            this.socket.emit('setUniqueId', this.streamerId, this.connectorOptions);
-          }
+          if (this.uniqueId) this.socket.emit('setUniqueId', this.uniqueId, this.options);
         });
-
-        this.socket.on(CONNECTOR_V25_EVENTS.STREAM_END, () => {
-          this.streamerId = null;
+        this.socket.on('streamEnd', () => {
+          this.uniqueId = null;
         });
-
-        this.socket.on('tiktokDisconnected', (reason) => {
-          if (reason && String(reason).includes('LIVE has ended')) {
-            this.streamerId = null;
-          }
+        this.socket.on('tiktokDisconnected', (errMsg) => {
+          if (errMsg && errMsg.includes('LIVE has ended')) this.uniqueId = null;
         });
       }
-
-      connectStream(streamerId, connectorOptions) {
+      connect(uniqueId, options) {
         if (typeof window.io !== 'function') {
-          return Promise.reject('Socket.IO client chưa sẵn sàng trong môi trường Preview.');
+          return Promise.reject('Socket.IO client chưa khả dụng trong môi trường Preview.');
         }
-
-        this.streamerId = streamerId;
-        this.connectorOptions = connectorOptions || {};
+        this.uniqueId = uniqueId;
+        this.options = options || {};
         this.socket.off('tiktokConnected');
         this.socket.off('tiktokDisconnected');
-
-        this.socket.on('tiktokDisconnected', (reason) => {
-          if (reason && String(reason).includes('LIVE has ended')) {
-            this.streamerId = null;
-          }
+        this.socket.on('tiktokDisconnected', (errMsg) => {
+          if (errMsg && errMsg.includes('LIVE has ended')) this.uniqueId = null;
         });
-
-        this.socket.emit('setUniqueId', this.streamerId, this.connectorOptions);
-
+        this.socket.emit('setUniqueId', this.uniqueId, this.options);
         return new Promise((resolve, reject) => {
           this.socket.once('tiktokConnected', resolve);
           this.socket.once('tiktokDisconnected', reject);
           setTimeout(() => reject('Connection Timeout'), 15000);
         });
       }
-
-      disconnectStream() {
-        this.streamerId = null;
+      disconnect() {
+        this.uniqueId = null;
         this.socket.emit('disconnect_tiktok');
       }
-
-      subscribeEvent(eventName, callback) {
-        this.socket.on(eventName, callback);
+      on(eventName, eventHandler) {
+        this.socket.on(eventName, eventHandler);
       }
     }
-
-    const connectorBridge = new ConnectorSocketBridge(proxyEndpoint);
-
+    const connection = new TikTokIOConnection(backendUrl);
     // ==========================================================================
-    // 3. TIỆN ÍCH ĐỊNH DẠNG & TẢI TỪ ĐIỂN QUÀ TẶNG
+    // KHỐI KHỞI TẠO 3: HÀM TIỆN ÍCH HỆ THỐNG (UTILITIES)
     // ==========================================================================
-    function sanitizePlainText(input = '') {
-      return String(input).replace(/</g, '&lt;');
+    function sanitize(text) {
+      return String(text).replace(/</g, '&lt;');
     }
 
-    function createAvatarPlaceholder(label = 'U', size = 64) {
-      const initial = (label || 'U').trim().charAt(0).toUpperCase() || 'U';
-      return `https://ui-avatars.com/api/?name=${encodeURIComponent(initial)}&background=4fc3f7&color=fff&size=${size}`;
+    function getCurrentTime() {
+      const d = new Date();
+      const utc = d.getTime() + (d.getTimezoneOffset() * 60000);
+      const tz = new Date(utc + 7 * 3600000);
+      return `${String(tz.getDate()).padStart(2, '0')}/${String(tz.getMonth() + 1).padStart(2, '0')}/${tz.getFullYear()} ${String(tz.getHours()).padStart(2, '0')}:${String(tz.getMinutes()).padStart(2, '0')}:${String(tz.getSeconds()).padStart(2, '0')}`;
     }
 
-    function formatVietnamTimestamp() {
-      const now = new Date();
-      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
-      const vnDate = new Date(utcMs + 7 * 3600000);
-      const pad2 = (num) => String(num).padStart(2, '0');
-      return `${pad2(vnDate.getDate())}/${pad2(vnDate.getMonth() + 1)}/${vnDate.getFullYear()} ${pad2(vnDate.getHours())}:${pad2(vnDate.getMinutes())}:${pad2(vnDate.getSeconds())}`;
+    function generateUsernameLink(data) {
+      const userId = data.uniqueId || "";
+      const userName = data.nickname || data.displayName || "User";
+      return `<a class="usernamelink" href="https://www.tiktok.com/@${userId}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary); text-decoration: none;">${sanitize(userName)}</a>`;
     }
 
-    function renderTikTokUserAnchor(user = {}) {
-      const handle = user.uniqueId || '';
-      const name = user.nickname || user.displayName || 'User';
-      return `<a href="https://www.tiktok.com/@${handle}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary); text-decoration: none;">${sanitizePlainText(name)}</a>`;
+    function isPendingStreak(data) {
+      return data.giftType === 1 && !data.repeatEnd;
     }
 
-    function isGiftStreakInProgress(giftPayload) {
-      return giftPayload.giftType === 1 && !giftPayload.repeatEnd;
-    }
-
-    function extractUserSnapshot(payload = {}) {
-      return {
-        uniqueId: payload.uniqueId || '',
-        userId: payload.userId || '',
-        nickname: payload.nickname || '',
-        profilePictureUrl: payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 64)
-      };
-    }
-
-    async function fetchVietnameseGiftDictionary() {
+    async function loadGiftDictionary() {
       try {
         const response = await fetch('./vi-VN.json');
         if (!response.ok) throw new Error(response.statusText);
-        readerState.localizedGiftMap = await response.json();
+        giftDictionaryMap = await response.json();
+        console.log("✅ [Từ điển] Đã nạp thành công vi-VN.json");
       } catch (_) {
-        // Bỏ qua khi chạy Preview độc lập không có vi-VN.json
+        // Bỏ qua khi chạy Preview không có vi-VN.json
       }
     }
-
-    fetchVietnameseGiftDictionary();
-
+    loadGiftDictionary();
     // ==========================================================================
-    // 4. QUẢN LÝ CUỘN, GIỚI HẠN DÒNG & TRẠNG THÁI HIỂN THỊ
+    // KHỐI KHỞI TẠO 4: QUẢN LÝ HIỆU NĂNG RENDER & ĐỒNG BỘ GIAO DIỆN
     // ==========================================================================
-    function pruneOldEntries(listElement, limitRule) {
-      const totalItems = listElement.children.length;
-      if (limitRule.max > 0 && totalItems > limitRule.max) {
-        const deleteCount = Math.min(limitRule.batch, totalItems);
+    function checkAndCleanUI(container, config, direction = 'top') {
+      const currentLength = container.children.length;
+      if (config.MAX > 0 && currentLength > config.MAX) {
+        const toRemove = Math.min(config.BATCH, currentLength);
         const range = document.createRange();
-        range.setStartBefore(listElement.firstChild);
-        range.setEndAfter(listElement.children[deleteCount - 1]);
+        if (direction === 'top') {
+          range.setStartBefore(container.firstChild);
+          range.setEndAfter(container.children[toRemove - 1]);
+        } else {
+          range.setStartBefore(container.children[currentLength - toRemove]);
+          range.setEndAfter(container.lastChild);
+        }
         range.deleteContents();
       }
     }
 
-    boardElements.scrollAreas.forEach((area) => {
-      area._stickToBottom = true;
-      area.addEventListener('scroll', () => {
-        area._stickToBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 12;
+    chatContainers.forEach(container => {
+      container._autoScrollEnabled = true;
+      container.addEventListener('scroll', () => {
+        container._autoScrollEnabled = (container.scrollTop + container.clientHeight >= container.scrollHeight - 10);
       });
     });
 
-    function autoScrollColumn(scrollArea) {
-      if (scrollArea && scrollArea._stickToBottom) {
-        scrollArea.scrollTo({
-          top: scrollArea.scrollHeight,
+    function scrollIfNeeded(containerParent) {
+      if (containerParent._autoScrollEnabled) {
+        containerParent.scrollTo({
+          top: containerParent.scrollHeight,
           behavior: 'smooth'
         });
       }
     }
 
-    function applyUserMetaVisibility() {
-      const uidDisplay = readerState.showUserId ? 'inline' : 'none';
-      const timeDisplay = readerState.showTimestamp ? 'inline' : 'none';
-      document.querySelectorAll('.msg-uid').forEach((node) => {
-        node.style.display = uidDisplay;
-      });
-      document.querySelectorAll('.msg-time').forEach((node) => {
-        node.style.display = timeDisplay;
-      });
+    function updateElementsVisibility() {
+      const idDisplay = showIdEnabled ? 'inline' : 'none';
+      const timeDisplay = showTimeEnabled ? 'inline' : 'none';
+      document.querySelectorAll('.msg-uid').forEach(u => u.style.display = idDisplay);
+      document.querySelectorAll('.msg-time').forEach(t => t.style.display = timeDisplay);
     }
 
-    function updateRoomMetricsDisplay() {
-      boardElements.roomMetrics.innerHTML = `
-        <div><strong>Viewers:</strong> <b>${readerState.viewers.toLocaleString()}</b></div>
-        <div><strong>Likes:</strong> <b>${readerState.likes.toLocaleString()}</b></div>
-        <div><strong>Diamonds:</strong> <b>${readerState.diamonds.toLocaleString()}</b></div>
+    function updateRoomStats() {
+      document.getElementById('roomStats').innerHTML = `
+        <div><strong>Viewers:</strong> <b>${viewerCount.toLocaleString()}</b></div>
+        <div><strong>Likes:</strong> <b>${likeCount.toLocaleString()}</b></div>
+        <div><strong>Diamonds:</strong> <b>${diamondsCount.toLocaleString()}</b></div>
       `;
     }
 
-    function resetBoardData({ clearUsername = false, destroyLeaderboards = false } = {}) {
-      boardElements.chatContainer.innerHTML = '';
-      boardElements.requestContainer.innerHTML = '';
-      boardElements.giftsContainer.innerHTML = '';
-      boardElements.actionsContainer.innerHTML = '';
-      boardElements.streamerBanner.innerHTML = '';
-      boardElements.connectionStatus.innerHTML = '';
-
-      if (clearUsername) {
-        boardElements.streamerInput.value = '';
-      }
-
-      readerState.giftScores = {};
-      readerState.likeScores = {};
-      readerState.viewers = 0;
-      readerState.likes = 0;
-      readerState.diamonds = 0;
-
-      if (destroyLeaderboards) {
-        document.getElementById('popup_gifts_rank')?.remove();
-        document.getElementById('popup_likes_rank')?.remove();
-      } else {
-        document.querySelectorAll('.leaderboard-list').forEach((list) => list.replaceChildren());
-      }
-
-      updateRoomMetricsDisplay();
+    function resetUI() {
+      chatDiv.innerHTML = '';
+      reqDiv.innerHTML = '';
+      giftsDiv.innerHTML = '';
+      actionsDiv.innerHTML = '';
+      currentLiveDiv.innerHTML = '';
+      stateText.innerHTML = '';
+      giftsRankMap = {};
+      likesRankMap = {};
+      document.querySelector('.leaderboard-list')?.replaceChildren();
+      viewerCount = 0;
+      likeCount = 0;
+      diamondsCount = 0;
+      totalUser = 0;
+      updateRoomStats();
     }
 
-    boardElements.requestContainer.addEventListener('click', (event) => {
-      const deleteBtn = event.target.closest('.req-del-btn');
-      if (deleteBtn) {
-        deleteBtn.closest('.req-card')?.remove();
+    reqDiv.addEventListener('click', function(e) {
+      const targetBtn = e.target.closest('.req-del-btn');
+      if (targetBtn) {
+        targetBtn.closest('.req-card').remove();
         return;
       }
-
-      const checkBtn = event.target.closest('.req-check-btn');
-      if (checkBtn) {
-        const card = checkBtn.closest('.req-card');
-        const isDone = card.classList.toggle('is-done');
-        checkBtn.innerHTML = isDone ? UI_SVGS.checked : UI_SVGS.unchecked;
+      const targetCheck = e.target.closest('.req-check-btn');
+      if (targetCheck) {
+        const reqItem = targetCheck.closest('.req-card');
+        const isDone = reqItem.classList.toggle('is-done');
+        targetCheck.innerHTML = isDone ? checkboxChecked : checkboxUnchecked;
       }
     });
-
     // ==========================================================================
-    // 5. BẢNG XẾP HẠNG QUÀ TẶNG & LƯỢT THÍCH
+    // KHỐI CHỨC NĂNG MỚI: HỆ THỐNG XỬ LÝ DỮ LIỆU XẾP HẠNG REAL-TIME
     // ==========================================================================
-    function recordGiftLeaderboard(user, diamondTotal) {
-      const key = user.userId || user.uniqueId;
-      if (!key) return;
-      if (!readerState.giftScores[key]) {
-        readerState.giftScores[key] = { user, diamonds: 0 };
+    function updateGiftsRanking(userData, diamondCost) {
+      const userId = userData.userId || userData.uniqueId;
+      if (!userId) return;
+      if (!giftsRankMap[userId]) {
+        giftsRankMap[userId] = {
+          user: userData,
+          totalDiamonds: 0
+        };
       }
-      readerState.giftScores[key].diamonds += diamondTotal;
-      if (document.getElementById('popup_gifts_rank')) {
-        renderGiftsLeaderboard();
-      }
+      giftsRankMap[userId].totalDiamonds += diamondCost;
+      if (document.getElementById('popup_gifts_rank')) renderGiftsRankList();
     }
 
-    function recordLikeLeaderboard(user, likeDelta) {
-      const key = user.userId || user.uniqueId;
-      if (!key) return;
-      if (!readerState.likeScores[key]) {
-        readerState.likeScores[key] = { user, likes: 0 };
+    function updateLikesRanking(userData, additionalLikes) {
+      const userId = userData.userId || userData.uniqueId;
+      if (!userId) return;
+      if (!likesRankMap[userId]) {
+        likesRankMap[userId] = {
+          user: userData,
+          totalLikes: 0
+        };
       }
-      readerState.likeScores[key].likes += likeDelta;
-      if (document.getElementById('popup_likes_rank')) {
-        renderLikesLeaderboard();
-      }
+      likesRankMap[userId].totalLikes += additionalLikes;
+      if (document.getElementById('popup_likes_rank')) renderLikesRankList();
     }
 
-    function toggleLeaderboardWindow(boardKey, headingText, leftOffset, topOffset) {
-      const popupId = `popup_${boardKey}`;
-      const currentPopup = document.getElementById(popupId);
-      if (currentPopup) {
-        currentPopup.remove();
+    function createRankingPopup(id, title, initLeft, initTop) {
+      const popupId = `popup_${id}`;
+      let popup = document.getElementById(popupId);
+      if (popup) {
+        popup.remove();
         return;
       }
-
-      const popup = document.createElement('div');
+      popup = document.createElement('div');
       popup.id = popupId;
       popup.className = 'leaderboard-popup';
       popup.innerHTML = `
-        <div class="leaderboard-header">
-          <span>${sanitizePlainText(headingText)}</span>
-          <span class="leaderboard-close">✕</span>
-        </div>
-        <div class="leaderboard-list" id="list_${boardKey}"></div>
+        <div class="leaderboard-header"><span>${title}</span><span class="leaderboard-close">✕</span></div>
+        <div class="leaderboard-list" id="list_${id}"></div>
       `;
       popup.querySelector('.leaderboard-close').onclick = () => popup.remove();
       document.body.appendChild(popup);
 
-      if (leftOffset) popup.style.left = leftOffset;
-      if (topOffset) popup.style.top = topOffset;
+      if (initLeft) popup.style.left = initLeft;
+      if (initTop) popup.style.top = initTop;
 
-      attachDragBehavior(popup, '.leaderboard-close, .leaderboard-list');
+      enablePopupDrag(popup);
     }
 
-    function renderGiftsLeaderboard() {
-      const listEl = document.getElementById('list_gifts_rank');
-      if (!listEl) return;
-      const sortedEntries = Object.values(readerState.giftScores).sort((a, b) => b.diamonds - a.diamonds);
-
-      if (!sortedEntries.length) {
-        listEl.innerHTML = '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
-        return;
-      }
-
-      listEl.innerHTML = sortedEntries.map((item, index) => {
-        const avatarSrc = item.user.profilePictureUrl || createAvatarPlaceholder(item.user.uniqueId, 64);
-        return `
-          <div class="leaderboard-row">
-            <span class="leaderboard-pos">${index + 1}</span>
-            <img class="leaderboard-avatar" src="${avatarSrc}" alt="">
+    function renderGiftsRankList() {
+      const container = document.getElementById('list_gifts_rank');
+      if (!container) return;
+      const sortedGifts = Object.values(giftsRankMap).sort((a, b) => b.totalDiamonds - a.totalDiamonds);
+      let html = '';
+      sortedGifts.forEach((item, idx) => {
+        const avatar = item.user.profilePictureUrl || `https://ui-avatars.com/api/?name=${item.user.uniqueId.charAt(0).toUpperCase()}&background=4fc3f7&color=fff&size=64`;
+        html += `
+          <div class="leaderboard-row" style="order: ${idx + 1}">
+            <span class="leaderboard-pos">${idx + 1}</span>
+            <img class="leaderboard-avatar" src="${avatar}" alt="">
             <div class="leaderboard-info">
-              <span class="leaderboard-name">${renderTikTokUserAnchor(item.user)}</span>
-              <span class="leaderboard-score">💎 ${item.diamonds.toLocaleString()} (Diamonds)</span>
+              <span class="leaderboard-name">${generateUsernameLink(item.user)}</span>
+              <span class="leaderboard-score">💎 ${item.totalDiamonds.toLocaleString()} (Diamonds)</span>
             </div>
-          </div>
-        `;
-      }).join('');
+          </div>`;
+      });
+      container.innerHTML = html || '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
     }
 
-    function renderLikesLeaderboard() {
-      const listEl = document.getElementById('list_likes_rank');
-      if (!listEl) return;
-      const sortedEntries = Object.values(readerState.likeScores).sort((a, b) => b.likes - a.likes);
-
-      if (!sortedEntries.length) {
-        listEl.innerHTML = '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
-        return;
-      }
-
-      listEl.innerHTML = sortedEntries.map((item, index) => {
-        const avatarSrc = item.user.profilePictureUrl || createAvatarPlaceholder(item.user.uniqueId, 64);
-        return `
-          <div class="leaderboard-row">
-            <span class="leaderboard-pos">${index + 1}</span>
-            <img class="leaderboard-avatar" src="${avatarSrc}" alt="">
+    function renderLikesRankList() {
+      const container = document.getElementById('list_likes_rank');
+      if (!container) return;
+      const sortedLikes = Object.values(likesRankMap).sort((a, b) => b.totalLikes - a.totalLikes);
+      let html = '';
+      sortedLikes.forEach((item, idx) => {
+        const avatar = item.user.profilePictureUrl || `https://ui-avatars.com/api/?name=${item.user.uniqueId.charAt(0).toUpperCase()}&background=4fc3f7&color=fff&size=64`;
+        html += `
+          <div class="leaderboard-row" style="order: ${idx + 1}">
+            <span class="leaderboard-pos">${idx + 1}</span>
+            <img class="leaderboard-avatar" src="${avatar}" alt="">
             <div class="leaderboard-info">
-              <span class="leaderboard-name">${renderTikTokUserAnchor(item.user)}</span>
-              <span class="leaderboard-score">❤️ ${item.likes.toLocaleString()} (Likes)</span>
+              <span class="leaderboard-name">${generateUsernameLink(item.user)}</span>
+              <span class="leaderboard-score">❤️ ${item.totalLikes.toLocaleString()} (Likes)</span>
             </div>
-          </div>
-        `;
-      }).join('');
+          </div>`;
+      });
+      container.innerHTML = html || '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
     }
-
     // ==========================================================================
-    // 6. HIỂN THỊ CHAT, YÊU CẦU GHIM, QUÀ TẶNG & HÀNH ĐỘNG
+    // KHỐI KHỞI TẠO 5: CÁC HÀM RENDER DÒNG DỮ LIỆU CHUYÊN BIỆT
     // ==========================================================================
-    function addChatMessageCard(payload, messageText, textColor = '') {
-      pruneOldEntries(boardElements.chatContainer, STREAM_BOARD_LIMITS.CHAT);
-      const card = document.createElement('div');
-      card.className = 'chat-msg';
-      const avatarSrc = payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 128);
-      const timeLabel = formatVietnamTimestamp();
-
-      card.innerHTML = `
+    function renderChat(data, text, color = '') {
+      checkAndCleanUI(chatDiv, UI_CONFIG.CHAT, 'top');
+      const div = document.createElement('div');
+      div.className = 'chat-msg';
+      const avatar = data.profilePictureUrl || `https://ui-avatars.com/api/?name=${data.uniqueId.charAt(0).toUpperCase()}&background=4fc3f7&color=fff&size=128`;
+      const time = getCurrentTime();
+      div.innerHTML = `
         <div class="chat-meta">
-          <img class="user-avatar" src="${avatarSrc}" alt="">
-          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span>
-          <span class="msg-author">${renderTikTokUserAnchor(payload)}</span>
-          <span class="msg-uid" style="display: ${readerState.showUserId ? 'inline' : 'none'}">@${sanitizePlainText(payload.uniqueId || payload.userId || '')}</span>
-          <span class="pin-btn" title="Ghim yêu cầu">${UI_SVGS.pin}</span>
+          <img class="user-avatar" src="${avatar}" alt="">
+          <span class="msg-time" style="display: ${showTimeEnabled ? 'inline' : 'none'}">[${time}]</span>
+          <span class="msg-author">${generateUsernameLink(data)}</span>
+          <span class="msg-uid" style="display: ${showIdEnabled ? 'inline' : 'none'}">@${data.uniqueId || data.userId}</span>
+          <span class="pin-btn">${pinIcon}</span>
         </div>
-        <div class="chat-body" style="${textColor ? `color:${textColor}` : ''}">${sanitizePlainText(messageText)}</div>
+        <div class="chat-body" style="${color ? 'color:' + color : ''}">${text}</div>
       `;
-
-      card.querySelector('.pin-btn').onclick = () => createPinnedRequest(payload, messageText, card);
-      boardElements.chatContainer.appendChild(card);
-      autoScrollColumn(boardElements.chatContainer.parentElement);
+      div.querySelector('.pin-btn').onclick = () => addRequest(data, text, div);
+      chatDiv.appendChild(div);
+      scrollIfNeeded(chatDiv.parentElement);
     }
 
-    function createPinnedRequest(payload, requestContent, originChatCard) {
-      originChatCard.classList.add('selected');
-      const reqCard = document.createElement('div');
-      reqCard.className = 'req-card';
-      const timeLabel = formatVietnamTimestamp();
-
-      reqCard.innerHTML = `
-        <div><span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span>
-<span class="req-author">${renderTikTokUserAnchor(payload)}</span>: <span class="req-text">${sanitizePlainText(requestContent)}</span></div>
-        <span class="req-check-btn" title="Đánh dấu hoàn thành">${UI_SVGS.unchecked}</span>
-        <button type="button" class="req-del-btn" title="Xóa yêu cầu">${UI_SVGS.trash}</button>
+    function addRequest(data, text, chatEl) {
+      chatEl.classList.add('selected');
+      const d = document.createElement('div');
+      d.className = 'req-card';
+      const timeLabel = getCurrentTime();
+      d.innerHTML = `
+        <div><span class="msg-time" style="display: ${showTimeEnabled ? 'inline' : 'none'}">[${timeLabel}]</span>
+<span class="req-author">${generateUsernameLink(data)}</span>: <span class="req-text">${sanitize(text)}</span></div>
+        <span class="req-check-btn">${checkboxUnchecked}</span>
+        <button type="button" class="req-del-btn">${trashIcon}</button>
       `;
-      boardElements.requestContainer.appendChild(reqCard);
-      autoScrollColumn(boardElements.requestContainer.parentElement);
+      reqDiv.appendChild(d);
+      scrollIfNeeded(reqDiv.parentElement);
     }
 
-    function addGiftCard(giftPayload) {
-      pruneOldEntries(boardElements.giftsContainer, STREAM_BOARD_LIMITS.GIFTS);
-      const vnGiftName = readerState.localizedGiftMap[`live_gift_${giftPayload.giftId}`];
-      const giftTitle = vnGiftName || giftPayload.giftName || `Gift #${giftPayload.giftId}`;
-      const streakToken = `${giftPayload.userId}_${giftPayload.giftId}`;
-      const existingStreakCard = boardElements.giftsContainer.querySelector(`[data-streakid="${streakToken}"]`);
-      const streakActive = isGiftStreakInProgress(giftPayload);
-      const repeatTotal = Number(giftPayload.repeatCount || 1);
-      const diamondTotal = Number((giftPayload.diamondCount || 0) * repeatTotal);
-      const timeLabel = formatVietnamTimestamp();
-
-      const card = document.createElement('div');
-      card.className = 'gift-card';
-      if (streakActive) {
-        card.setAttribute('data-streakid', streakToken);
-      }
-
-      card.innerHTML = `
-        <img class="user-avatar" src="${giftPayload.profilePictureUrl || createAvatarPlaceholder(giftPayload.uniqueId, 64)}" alt="">
+    function renderGift(data) {
+      const giftKey = `live_gift_${data.giftId}`;
+      const giftNameVN = giftDictionaryMap[giftKey];
+      checkAndCleanUI(giftsDiv, UI_CONFIG.GIFTS, 'top');
+      const streakId = data.userId.toString() + '_' + data.giftId;
+      const existingStreak = giftsDiv.querySelector(`[data-streakid="${streakId}"]`);
+      const div = document.createElement('div');
+      div.className = 'gift-card';
+      if (isPendingStreak(data)) div.setAttribute('data-streakid', streakId);
+      const giftDisplayName = giftNameVN || data.giftName || `Gift #${data.giftId}`;
+      const timeLabel = getCurrentTime();
+      div.innerHTML = `
+        <img class="user-avatar" src="${data.profilePictureUrl}" alt="">
         <div class="gift-body">
-          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span><div class="gift-sender">${renderTikTokUserAnchor(giftPayload)}</div>
-          <div class="gift-desc">đã gửi ${sanitizePlainText(giftTitle)}</div>
+          <span class="msg-time" style="display: ${showTimeEnabled ? 'inline' : 'none'}">[${timeLabel}]</span><div class="gift-sender">${generateUsernameLink(data)}</div>
+          <div class="gift-desc">đã gửi ${sanitize(giftDisplayName)}</div>
           <div class="gift-meta-row">
-            <img class="gift-thumb" src="${giftPayload.giftPictureUrl || ''}" alt="">
+            <img class="gift-thumb" src="${data.giftPictureUrl}" alt="">
             <div class="gift-stats">
-              <div>Name: <b>${sanitizePlainText(giftTitle)}</b> (ID: ${sanitizePlainText(giftPayload.giftId)})</div>
-              <div>Repeat: <b style="${streakActive ? 'color:var(--accent-danger)' : ''}">x${repeatTotal.toLocaleString()}</b></div>
-              <div>Cost: <b>${diamondTotal.toLocaleString()} Diamonds</b></div>
+              <div>Name: <b>${sanitize(giftDisplayName)}</b> (ID: ${data.giftId})</div>
+              <div>Repeat: <b style="${isPendingStreak(data) ? 'color:var(--accent-danger)' : ''}">x${data.repeatCount.toLocaleString()}</b></div>
+              <div>Cost: <b>${(data.diamondCount * data.repeatCount).toLocaleString()} Diamonds</b></div>
             </div>
           </div>
         </div>
       `;
-
-      if (existingStreakCard) {
-        existingStreakCard.replaceWith(card);
-      } else {
-        boardElements.giftsContainer.appendChild(card);
-      }
-      autoScrollColumn(boardElements.giftsContainer.parentElement);
+      if (existingStreak) existingStreak.replaceWith(div);
+      else giftsDiv.appendChild(div);
+      scrollIfNeeded(giftsDiv.parentElement);
     }
 
-    function addActionCard(payload, actionLabel, labelColor = '', temporaryItem = false) {
-      pruneOldEntries(boardElements.actionsContainer, STREAM_BOARD_LIMITS.ACTIONS);
-      const card = document.createElement('div');
-      card.className = temporaryItem ? 'action-card is-temp' : 'action-card';
-      const avatarSrc = payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 64);
-      const timeLabel = formatVietnamTimestamp();
-
-      card.innerHTML = `
-        <img class="user-avatar" src="${avatarSrc}" alt="">
+    function renderAction(data, text, color = '', isTemporary = false) {
+      checkAndCleanUI(actionsDiv, UI_CONFIG.ACTIONS, 'top');
+      const div = document.createElement('div');
+      div.className = isTemporary ? 'action-card is-temp' : 'action-card';
+      const avatar = data.profilePictureUrl || `https://ui-avatars.com/api/?name=${data.uniqueId.charAt(0).toUpperCase()}&background=4fc3f7&color=fff&size=128`;
+      const timeLabel = getCurrentTime();
+      div.innerHTML = `
+        <img class="user-avatar" src="${avatar}" alt="">
         <div class="action-text">
-          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span><span class="action-user">${renderTikTokUserAnchor(payload)}</span>:
-          <span style="${labelColor ? `color:${labelColor}` : ''}">${sanitizePlainText(actionLabel)}</span>
+          <span class="msg-time" style="display: ${showTimeEnabled ? 'inline' : 'none'}">[${timeLabel}]</span><span class="action-user">${generateUsernameLink(data)}</span>:
+          <span style="${color ? 'color:' + color : ''}">${sanitize(text)}</span>
         </div>
       `;
-
-      boardElements.actionsContainer.appendChild(card);
-      autoScrollColumn(boardElements.actionsContainer.parentElement);
-
-      if (temporaryItem) {
-        card.style.transition = 'opacity 1s ease';
-        card.style.opacity = '1';
+      actionsDiv.appendChild(div);
+      scrollIfNeeded(actionsDiv.parentElement);
+      if (isTemporary) {
+        div.style.transition = 'opacity 1s ease';
+        div.style.opacity = '1';
         setTimeout(() => {
-          if (card.parentNode) {
-            card.style.opacity = '0';
-            setTimeout(() => card.remove(), 1000);
+          if (div.parentNode) {
+            div.style.opacity = '0';
+            setTimeout(() => {
+              if (div.parentNode) div.remove();
+            }, 1000);
           }
         }, 6000);
       }
     }
 
-    function updateStreamerBanner(ownerInfo) {
-      if (!ownerInfo) return;
-      const handle = ownerInfo.display_id || ownerInfo.uniqueId || ownerInfo.username || '';
-      const displayName = ownerInfo.nickname || ownerInfo.displayName || 'Unknown';
-      const avatarSrc =
-        ownerInfo.avatar_large?.url_list?.[0] ??
-        ownerInfo.avatar_medium?.url_list?.[0] ??
-        ownerInfo.avatar_thumb?.url_list?.[0] ??
-        createAvatarPlaceholder(displayName, 128);
+    function renderStreamerInfo(streamerData) {
+      if (!streamerData) return;
+      const streamerInfo = {
+        uid: streamerData.id_str || '',
+        username: streamerData.display_id || '',
+        nickname: streamerData.nickname || 'Unknown',
+        avatar: streamerData.avatar_large?.url_list?.[0] ??
+          streamerData.avatar_medium?.url_list?.[0] ??
+          streamerData.avatar_thumb?.url_list?.[0] ??
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(streamerData.nickname)}&background=2196f3&color=fff&size=128`
+      };
+      chatDiv.innerHTML = '';
+      reqDiv.innerHTML = '';
+      giftsDiv.innerHTML = '';
+      actionsDiv.innerHTML = '';
 
-      boardElements.chatContainer.innerHTML = '';
-      boardElements.requestContainer.innerHTML = '';
-      boardElements.giftsContainer.innerHTML = '';
-      boardElements.actionsContainer.innerHTML = '';
-
-      boardElements.streamerBanner.innerHTML = `
-        <b>Live:</b>
-        <img src="${avatarSrc}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
-        <b>${renderTikTokUserAnchor({ uniqueId: handle, nickname: displayName })}</b>
-        <span style="color:var(--fg-muted);">@${sanitizePlainText(handle)}</span>
-      `;
+      currentLiveDiv.innerHTML = `
+          <b style="color: var(--fg-primary)">Live: </b>
+          <img src="${streamerInfo.avatar}" alt="" style="width:28px;height:28px;border-radius:50%;margin:0 6px;vertical-align:middle">
+          <b>${generateUsernameLink({ uniqueId: streamerInfo.username, nickname: streamerInfo.nickname })}</b>
+          <span style="color:var(--fg-muted);margin-left:4px">@${streamerInfo.username}</span>
+        `;
     }
-
     // ==========================================================================
-    // 7. ĐĂNG KÝ SỰ KIỆN WEBCAST (PHÙ HỢP tiktok-live-connector v2.5.0)
+    // KHỐI KHỞI TẠO 6: LẮNG NGHE SỰ KIỆN KẾT NỐI TIKTOK LIVE SOCKET
     // ==========================================================================
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.ROOM_USER, (payload) => {
-      if (typeof payload.viewerCount === 'number') {
-        readerState.viewers = payload.viewerCount;
-        updateRoomMetricsDisplay();
+    connection.on('roomUser', (msg) => {
+      if (typeof msg.viewerCount === 'number') {
+        viewerCount = msg.viewerCount;
+        updateRoomStats();
       }
-      if (payload.owner) {
-        updateStreamerBanner(payload.owner);
-      }
+      if (msg.owner) renderStreamerInfo(msg.owner);
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.MEMBER, (payload) => {
-      let stepWait = 250;
-      if (readerState.memberQueueDelayMs > 500) stepWait = 100;
-      if (readerState.memberQueueDelayMs > 1000) stepWait = 0;
-      readerState.memberQueueDelayMs += stepWait;
-
+    let joinMsgDelay = 0;
+    connection.on('member', (msg) => {
+      let addDelay = 250;
+      if (joinMsgDelay > 500) addDelay = 100;
+      if (joinMsgDelay > 1000) addDelay = 0;
+      joinMsgDelay += addDelay;
       setTimeout(() => {
-        readerState.memberQueueDelayMs = Math.max(0, readerState.memberQueueDelayMs - stepWait);
-        if (readerState.targetWatchUser && payload.uniqueId?.toLowerCase() === readerState.targetWatchUser) {
-          addActionCard(payload, 'JOINED!', '#ff0000', false);
-          showWatchedUserAlert(payload);
+        joinMsgDelay -= addDelay;
+        if (watchUsername && msg.uniqueId?.toLowerCase() === watchUsername) {
+          renderAction(msg, 'JOINED!', '#ff0000', false);
+          showSpecialPopup(msg);
         }
-        addActionCard(payload, 'joined', '#f39c12', true);
-      }, readerState.memberQueueDelayMs);
+        renderAction(msg, 'joined', '#f39c12', true);
+      }, joinMsgDelay);
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.CHAT, (payload) => {
-      addChatMessageCard(payload, payload.comment);
+    connection.on('chat', (msg) => {
+      renderChat(msg, msg.comment);
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.GIFT, (giftPayload) => {
-      if (!isGiftStreakInProgress(giftPayload) && giftPayload.diamondCount > 0) {
-        const totalDiamonds = giftPayload.diamondCount * giftPayload.repeatCount;
-        readerState.diamonds += totalDiamonds;
-        updateRoomMetricsDisplay();
-        recordGiftLeaderboard(extractUserSnapshot(giftPayload), totalDiamonds);
+    connection.on('gift', (data) => {
+      if (!isPendingStreak(data) && data.diamondCount > 0) {
+        const totalCost = data.diamondCount * data.repeatCount;
+        diamondsCount += totalCost;
+        updateRoomStats();
+        const cleanUser = cloneUserData(data);
+        updateGiftsRanking(cleanUser, totalCost);
       }
-      addGiftCard(giftPayload);
+      renderGift(data);
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.LIKE, (payload) => {
-      if (typeof payload.totalLikeCount === 'number') {
-        readerState.likes = payload.totalLikeCount;
-        updateRoomMetricsDisplay();
+    connection.on('like', (msg) => {
+      if (typeof msg.totalLikeCount === 'number') {
+        likeCount = msg.totalLikeCount;
+        updateRoomStats();
       }
-      if (typeof payload.likeCount === 'number') {
-        addActionCard(payload, `đã thả ❤️ x${payload.likeCount}`, '#447dd4');
-        recordLikeLeaderboard(extractUserSnapshot(payload), payload.likeCount);
+      if (typeof msg.likeCount === 'number') {
+        renderAction(msg, `đã thả ❤️ x${msg.likeCount}`, '#447dd4');
+        const cleanUser = cloneUserData(msg);
+        updateLikesRanking(cleanUser, msg.likeCount);
       }
     });
 
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.FOLLOW, (payload) => {
-      const followText = (payload.defaultPattern || 'đã follow').replace('{0:user}', '').trim();
-      addActionCard(payload, followText, '#ff005e');
+    function cloneUserData(msg) {
+      return {
+        uniqueId: msg.uniqueId || "",
+        userId: msg.userId || "",
+        nickname: msg.nickname || "",
+        profilePictureUrl: msg.profilePictureUrl || `https://ui-avatars.com/api/?name=${(msg.uniqueId || 'U').charAt(0).toUpperCase()}&background=4fc3f7&color=fff&size=64`
+      };
+    }
+    connection.on('follow', (data) => {
+      const text = (data.defaultPattern || 'đã follow').replace('{0:user}', '').trim();
+      renderAction(data, text, '#ff005e');
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.SHARE, (payload) => {
-      const shareText = (payload.defaultPattern || 'đã chia sẻ').replace('{0:user}', '').trim();
-      addActionCard(payload, shareText, '#2fb816');
+    connection.on('share', (data) => {
+      const text = (data.defaultPattern || 'đã chia sẻ').replace('{0:user}', '').trim();
+      renderAction(data, text, '#2fb816');
     });
-
-    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.STREAM_END, () => {
-      boardElements.connectionStatus.textContent = 'Stream ended.';
+    connection.on('streamEnd', () => {
+      stateText.textContent = 'Stream ended.';
     });
-
     // ==========================================================================
-    // 8. THEO DÕI USER ĐẶC BIỆT, ALERT TOAST & KÉO THẢ POPUP
+    // KHỐI KHỞI TẠO 7: GIÁM SÁT HOTKEY & CƠ CHẾ KÉO THẢ POPUP DRAG
     // ==========================================================================
-    function openWatchUserDialog() {
-      document.getElementById('watchUserOverlay')?.remove();
+    function openWatchInput() {
+      const oldOverlay = document.getElementById('watchUserOverlay');
+      if (oldOverlay) oldOverlay.remove();
       const overlay = document.createElement('div');
       overlay.id = 'watchUserOverlay';
       overlay.innerHTML = `
         <div class="watch-modal">
           <div class="watch-title">Nhập Username hoặc link TikTok</div>
-          <input type="text" id="watchUserField" value="${sanitizePlainText(readerState.targetWatchUser)}" autofocus>
+          <input type="text" id="watchUserField" value="${watchUsername}" autofocus>
           <div class="watch-hint">Enter để lưu • ESC để đóng</div>
-        </div>
-      `;
+        </div>`;
       document.body.appendChild(overlay);
-
-      const field = document.getElementById('watchUserField');
-      field.focus();
-      field.addEventListener('keydown', (e) => {
+      const input = document.getElementById('watchUserField');
+      input.focus();
+      input.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
-          normalizeAndStoreWatchUser(field.value);
-          overlay.remove();
-        } else if (e.key === 'Escape') {
+          saveWatchUser(input.value);
           overlay.remove();
         }
+        if (e.key === 'Escape') overlay.remove();
       });
     }
 
-    function normalizeAndStoreWatchUser(rawInput) {
-      let cleaned = (rawInput || '').trim().toLowerCase();
+    function saveWatchUser(value) {
+      let cleaned = value.trim().toLowerCase();
       if (!cleaned) return;
       if (cleaned.includes('tiktok.com')) {
-        const matched = cleaned.match(/@([a-z0-9._]+)/);
-        if (matched?.[1]) cleaned = matched[1];
+        const match = cleaned.match(/@([a-z0-9._]+)/);
+        if (match && match[1]) cleaned = match[1];
       }
-      if (cleaned.startsWith('@')) {
-        cleaned = cleaned.slice(1);
-      }
-      readerState.targetWatchUser = cleaned;
+      if (cleaned.startsWith('@')) cleaned = cleaned.substring(1);
+      watchUsername = cleaned;
     }
 
-    function showWatchedUserAlert(userPayload) {
-      const alertBox = document.createElement('div');
-      alertBox.className = 'special-toast';
-      alertBox.style.top = `${20 + document.querySelectorAll('.special-toast').length * 108}px`;
-      const avatarSrc = userPayload.profilePictureUrl || createAvatarPlaceholder(userPayload.uniqueId, 128);
-
-      alertBox.innerHTML = `
+    function showSpecialPopup(userData) {
+      const popup = document.createElement('div');
+      popup.className = 'special-toast';
+      popup.style.top = (20 + document.querySelectorAll('.special-toast').length * 110) + 'px';
+      const avatar = userData.profilePictureUrl || `https://ui-avatars.com/api/?name=${userData.uniqueId}&background=ff0000&color=fff&size=128`;
+      popup.innerHTML = `
         <span class="toast-close">✕</span>
-        <img src="${avatarSrc}" alt="">
+        <img src="${avatar}" alt="">
         <div class="toast-content">
-          <a href="https://www.tiktok.com/@${sanitizePlainText(userPayload.uniqueId || '')}" target="_blank" rel="noopener noreferrer">${sanitizePlainText(userPayload.nickname || 'User')}</a>
-          <div class="toast-time">Time: ${formatVietnamTimestamp()}</div>
-        </div>
-      `;
-
-      alertBox.querySelector('.toast-close').onclick = (e) => {
+          <a href="https://www.tiktok.com/@${userData.uniqueId}" target="_blank" rel="noopener noreferrer">${userData.nickname || 'User'}</a>
+          <div class="toast-time">Time: ${getCurrentTime()}</div>
+        </div>`;
+      popup.querySelector('.toast-close').onclick = (e) => {
         e.stopPropagation();
-        alertBox.remove();
-        realignAlertStack();
+        popup.remove();
+        repositionPopups();
       };
-
-      document.body.appendChild(alertBox);
-      attachDragBehavior(alertBox, '.toast-close');
+      document.body.appendChild(popup);
+      enablePopupDrag(popup);
     }
 
-    function realignAlertStack() {
-      document.querySelectorAll('.special-toast').forEach((box, idx) => {
-        box.style.top = `${20 + idx * 108}px`;
+    function repositionPopups() {
+      document.querySelectorAll('.special-toast').forEach((el, index) => {
+        el.style.top = (20 + index * 110) + 'px';
       });
     }
 
-    function attachDragBehavior(targetEl, blockedSelector) {
-      let isPointerDown = false;
-      let grabOffsetX = 0;
-      let grabOffsetY = 0;
-
-      targetEl.addEventListener('mousedown', (e) => {
-        if (blockedSelector && e.target.closest(blockedSelector)) return;
-        isPointerDown = true;
-        targetEl.classList.add('is-dragging');
-        const bounds = targetEl.getBoundingClientRect();
-        grabOffsetX = e.clientX - bounds.left;
-        grabOffsetY = e.clientY - bounds.top;
-        targetEl.style.right = 'auto';
-        targetEl.style.left = `${bounds.left}px`;
-        targetEl.style.top = `${bounds.top}px`;
-        document.addEventListener('mousemove', handleDragMove);
-        document.addEventListener('mouseup', handleDragRelease);
+    function enablePopupDrag(popup) {
+      let isDragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+      popup.addEventListener('mousedown', function(e) {
+        if (e.target.classList.contains('toast-close') || e.target.classList.contains('leaderboard-close') || e.target.closest('.leaderboard-list')) return;
+        isDragging = true;
+        popup.classList.add('is-dragging');
+        const rect = popup.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        popup.style.right = 'auto';
+        popup.style.left = rect.left + 'px';
+        popup.style.top = rect.top + 'px';
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
       });
 
-      function handleDragMove(e) {
-        if (!isPointerDown) return;
-        targetEl.style.left = `${e.clientX - grabOffsetX}px`;
-        targetEl.style.top = `${e.clientY - grabOffsetY}px`;
+      function onMouseMove(e) {
+        if (!isDragging) return;
+        popup.style.left = (e.clientX - offsetX) + 'px';
+        popup.style.top = (e.clientY - offsetY) + 'px';
       }
 
-      function handleDragRelease() {
-        isPointerDown = false;
-        targetEl.classList.remove('is-dragging');
-        document.removeEventListener('mousemove', handleDragMove);
-        document.removeEventListener('mouseup', handleDragRelease);
+      function onMouseUp() {
+        isDragging = false;
+        popup.classList.remove('is-dragging');
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
       }
     }
-
-    document.addEventListener('keydown', (e) => {
+    document.addEventListener('keydown', function(e) {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'u') {
         e.preventDefault();
-        openWatchUserDialog();
+        openWatchInput();
       }
     });
-
     // ==========================================================================
-    // 9. SỰ KIỆN NÚT BẤM & SVG TOGGLE
+    // KHỐI KHỞI TẠO 8: ĐIỀU KHIỂN ĐẦU VÀO FORM & SỰ KIỆN CLICK BUTTONS
     // ==========================================================================
-    function handleConnectClick() {
-      const handle = boardElements.streamerInput.value.trim();
-      if (!handle) {
-        boardElements.connectionStatus.textContent = 'Vui lòng nhập username!';
+    function connect() {
+      const uniqueId = usernameInput.value.trim();
+      if (uniqueId === '') {
+        stateText.textContent = 'Vui lòng nhập username!';
         return;
       }
-
-      resetBoardData({ clearUsername: false, destroyLeaderboards: false });
-      boardElements.connectionStatus.textContent = 'Đang kết nối...';
-
-      connectorBridge
-        .connectStream(handle, {
-          enableExtendedGiftInfo: true,
-          fetchRoomInfoOnConnect: true
-        })
-        .then((roomMeta) => {
-          boardElements.connectionStatus.textContent = `Connected to roomId: ${roomMeta.roomId}`;
-          const streamOwner = roomMeta?.data?.owner || roomMeta?.roomInfo?.data?.owner;
-          if (streamOwner) updateStreamerBanner(streamOwner);
-          readerState.viewers = 0;
-          readerState.likes = 0;
-          readerState.diamonds = 0;
-          updateRoomMetricsDisplay();
-        })
-        .catch((err) => {
-          boardElements.connectionStatus.textContent = err;
-        });
+      resetUI();
+      stateText.textContent = 'Đang kết nối...';
+      connection.connect(uniqueId, {
+        enableExtendedGiftInfo: true,
+        fetchRoomInfoOnConnect: true
+      }).then(roomInfo => {
+        stateText.textContent = `Connected to roomId: ${roomInfo.roomId}`;
+        const owner = roomInfo?.data?.owner || roomInfo?.roomInfo?.data?.owner;
+        if (owner) renderStreamerInfo(owner);
+        viewerCount = 0;
+        likeCount = 0;
+        diamondsCount = 0;
+        updateRoomStats();
+      }).catch(err => {
+        stateText.textContent = err;
+      });
     }
 
-    function syncToggleButtonState(btn, activeFlag) {
-      btn.classList.toggle('is-active', activeFlag);
-      btn.setAttribute('aria-pressed', String(activeFlag));
+    function updateToggleVisual(btn, active) {
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     }
 
-    function syncThemeToggleUi() {
-      const isLight = Boolean(readerState.useLightMode);
-      document.documentElement.classList.toggle('light', isLight);
-      syncToggleButtonState(boardElements.toggleThemeBtn, isLight);
-      boardElements.themeSvgPath.innerHTML = isLight ? UI_SVGS.sun : UI_SVGS.moon;
-      boardElements.themeTextLabel.textContent = isLight ? 'Light' : 'Dark';
-      boardElements.toggleThemeBtn.title = isLight
+    function updateThemeToggleUI() {
+      document.documentElement.classList.toggle('light', isLightTheme);
+      updateToggleVisual(themeBtn, isLightTheme);
+      themeIconSvg.innerHTML = isLightTheme ? sunIconPath : moonIconPath;
+      themeLabel.textContent = isLightTheme ? 'Light' : 'Dark';
+      themeBtn.title = isLightTheme
         ? 'Đang ở chế độ Light — Bấm để chuyển sang Dark'
         : 'Đang ở chế độ Dark — Bấm để chuyển sang Light';
     }
 
-    boardElements.toggleIdBtn.addEventListener('click', () => {
-      readerState.showUserId = !readerState.showUserId;
-      syncToggleButtonState(boardElements.toggleIdBtn, readerState.showUserId);
-      applyUserMetaVisibility();
+    document.getElementById('connect').onclick = connect;
+    usernameInput.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') connect();
     });
 
-    boardElements.toggleTimeBtn.addEventListener('click', () => {
-      readerState.showTimestamp = !readerState.showTimestamp;
-      syncToggleButtonState(boardElements.toggleTimeBtn, readerState.showTimestamp);
-      applyUserMetaVisibility();
-    });
-
-    boardElements.toggleThemeBtn.addEventListener('click', () => {
-      readerState.useLightMode = !readerState.useLightMode;
-      syncThemeToggleUi();
-    });
-
-    boardElements.connectBtn.onclick = handleConnectClick;
-    boardElements.streamerInput.addEventListener('keyup', (e) => {
-      if (e.key === 'Enter') handleConnectClick();
-    });
-
-    boardElements.clearBtn.onclick = () => {
-      resetBoardData({ clearUsername: true, destroyLeaderboards: true });
+    document.getElementById('clear').onclick = () => {
+      chatDiv.innerHTML = '';
+      reqDiv.innerHTML = '';
+      giftsDiv.innerHTML = '';
+      actionsDiv.innerHTML = '';
+      currentLiveDiv.innerHTML = '';
+      stateText.innerHTML = '';
+      usernameInput.value = '';
+      giftsRankMap = {};
+      likesRankMap = {};
+      const gPop = document.getElementById('popup_gifts_rank');
+      if (gPop) gPop.remove();
+      const lPop = document.getElementById('popup_likes_rank');
+      if (lPop) lPop.remove();
     };
 
-    boardElements.giftsRankBtn.onclick = () => {
-      toggleLeaderboardWindow('gifts_rank', 'Gift Leaderboard', '400px', '145px');
-      renderGiftsLeaderboard();
+    document.getElementById('showGiftsRank').onclick = () => {
+      createRankingPopup('gifts_rank', 'Gift Leaderboard', '400px', '145px');
+      renderGiftsRankList();
     };
 
-    boardElements.likesRankBtn.onclick = () => {
-      toggleLeaderboardWindow('likes_rank', 'Likes Leaderboard', '780px', '145px');
-      renderLikesLeaderboard();
+    document.getElementById('showLikesRank').onclick = () => {
+      createRankingPopup('likes_rank', 'Likes Leaderboard', '800px', '145px');
+      renderLikesRankList();
     };
 
-    // Khởi tạo hiển thị ban đầu
-    syncThemeToggleUi();
-    applyUserMetaVisibility();
-    updateRoomMetricsDisplay();
+    showIdBtn.addEventListener('click', () => {
+      showIdEnabled = !showIdEnabled;
+      updateToggleVisual(showIdBtn, showIdEnabled);
+      updateElementsVisibility();
+    });
+
+    hideTimeBtn.addEventListener('click', () => {
+      showTimeEnabled = !showTimeEnabled;
+      updateToggleVisual(hideTimeBtn, showTimeEnabled);
+      updateElementsVisibility();
+    });
+
+    themeBtn.addEventListener('click', () => {
+      isLightTheme = !isLightTheme;
+      updateThemeToggleUI();
+    });
+
+    // Khởi động trạng thái
+    updateThemeToggleUI();
+    updateElementsVisibility();
+    updateRoomStats();
   </script>
 </body>
 
