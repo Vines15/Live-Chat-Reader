@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Live Chat Reader</title>
+  <style>
+    /* ==========================================================================
+       1. BIẾN THEME DARK / LIGHT
+       ========================================================================== */
+    :root {
+      --bg-app: #0c0e1a;
+      --bg-surface: #15192b;
+      --bg-card: #1c223b;
+      --bg-header: #121626;
+      --bg-hover: #232a47;
+      --bg-input: #101424;
+
+      --fg-primary: #edf2f7;
+      --fg-secondary: #cbd5e1;
+      --fg-muted: #8b9bb4;
+
+      --accent-primary: #38bdf8;
+      --accent-orange: #fb923c;
+      --accent-danger: #f87171;
+      --accent-success: #34d399;
+
+      --border-subtle: #262f4d;
+      --border-strong: #36426b;
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+      --toggle-bg: #1a2036;
+      --toggle-fg: #9fb0c9;
+      --toggle-border: #2c3759;
+      --toggle-active-bg: rgba(56, 189, 248, 0.16);
+      --toggle-active-fg: #7dd3fc;
+      --toggle-active-border: #38bdf8;
+    }
+
+    html.light {
+      --bg-app: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-header: #ffffff;
+      --bg-hover: #e2e8f0;
+      --bg-input: #f8fafc;
+
+      --fg-primary: #0f172a;
+      --fg-secondary: #334155;
+      --fg-muted: #64748b;
+
+      --accent-primary: #0284c7;
+      --accent-orange: #ea580c;
+      --accent-danger: #dc2626;
+      --accent-success: #059669;
+
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+
+      --toggle-bg: #f8fafc;
+      --toggle-fg: #475569;
+      --toggle-border: #cbd5e1;
+      --toggle-active-bg: rgba(2, 132, 199, 0.12);
+      --toggle-active-fg: #0369a1;
+      --toggle-active-border: #0284c7;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--fg-primary);
+      overflow: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    @view-transition {
+      navigation: auto;
+    }
+
+    .scroll-list::-webkit-scrollbar,
+    .leaderboard-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .scroll-list::-webkit-scrollbar-track,
+    .leaderboard-list::-webkit-scrollbar-track {
+      background: var(--bg-surface);
+    }
+
+    .scroll-list::-webkit-scrollbar-thumb,
+    .leaderboard-list::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 4px;
+    }
+
+    .scroll-list::-webkit-scrollbar-thumb:hover,
+    .leaderboard-list::-webkit-scrollbar-thumb:hover {
+      background: var(--fg-muted);
+    }
+
+    /* ==========================================================================
+       2. HEADER & ĐIỀU KHIỂN
+       ========================================================================== */
+    .top-bar {
+      padding: 10px 20px;
+      background-color: var(--bg-header);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      box-shadow: var(--shadow-sm);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    #username {
+      padding: 7px 14px;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 6px;
+      background-color: var(--bg-input);
+      color: var(--fg-primary);
+      font-size: 14px;
+      min-width: 210px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    #username::placeholder {
+      color: var(--fg-muted);
+    }
+
+    #username:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    .action-btn {
+      border: none;
+      padding: 6px 14px;
+      color: #ffffff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13.5px;
+      transition: transform 0.2s ease, filter 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .action-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    .action-btn:active {
+      transform: translateY(0);
+    }
+
+    #connect {
+      background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+    }
+
+    #clear {
+      background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+    }
+
+    #showGiftsRank {
+      background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%);
+    }
+
+    #showLikesRank {
+      background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+    }
+
+    .svg-toggle-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .svg-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--toggle-border);
+      background-color: var(--toggle-bg);
+      color: var(--toggle-fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+      user-select: none;
+    }
+
+    .svg-toggle-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--fg-primary);
+      transform: translateY(-1px);
+    }
+
+    .svg-toggle-btn svg,
+    .svg-toggle-btn span {
+      pointer-events: none;
+    }
+
+    .svg-toggle-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .svg-toggle-btn.is-active {
+      background-color: var(--toggle-active-bg);
+      border-color: var(--toggle-active-border);
+      color: var(--toggle-active-fg);
+    }
+
+    #currentLive {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      background-color: var(--bg-card);
+      color: var(--fg-primary);
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      margin-left: auto;
+      font-size: 13.5px;
+    }
+
+    #currentLive b {
+      color: var(--accent-primary);
+    }
+
+    /* ==========================================================================
+       3. THANH TRẠNG THÁI & THỐNG KÊ
+       ========================================================================== */
+    .status-bar {
+      display: flex;
+      gap: 2px;
+      background-color: var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .status-cell {
+      flex: 1;
+      background-color: var(--bg-surface);
+      color: var(--fg-primary);
+      padding: 7px 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      display: flex;
+      align-items: center;
+    }
+
+    .status-cell:first-child {
+      flex: 1.35;
+    }
+
+    .status-cell pre {
+      margin: 0;
+      font-family: 'Courier New', monospace;
+      color: var(--fg-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #roomStats {
+      color: var(--fg-primary);
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    #roomStats > div {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    #roomStats strong {
+      font-weight: 500;
+      color: var(--fg-secondary);
+    }
+
+    #roomStats b {
+      color: var(--accent-primary);
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       4. BỐ CỤC CÁC CỘT (CÁCH NHAU 2PX)
+       ========================================================================== */
+    .board-grid {
+      display: grid;
+      grid-template-columns: 34% 28% 19% 19%;
+      height: calc(100% - 96px);
+      gap: 2px;
+      background-color: var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .board-panel {
+      background-color: var(--bg-surface);
+      color: var(--fg-primary);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .board-panel h3 {
+      margin: 0;
+      padding: 6px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      background-color: var(--bg-header);
+      color: var(--fg-primary);
+      border-bottom: 2px solid var(--border-subtle);
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      scroll-behavior: smooth;
+    }
+
+    /* ==========================================================================
+       5. THÀNH PHẦN ITEM TRONG CÁC CỘT
+       ========================================================================== */
+    .chat-msg {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .chat-msg:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+      transform: translateX(2px);
+    }
+
+    .chat-msg.selected {
+      background-color: rgba(251, 146, 60, 0.14);
+      border-color: var(--accent-orange);
+      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.25);
+    }
+
+    .chat-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+      flex-wrap: wrap;
+    }
+
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .msg-time {
+      font-size: 11px;
+      color: var(--fg-secondary);
+      background-color: var(--bg-hover);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-right: 4px;
+    }
+
+    .msg-author {
+      color: var(--accent-primary);
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .msg-uid {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+
+    .pin-btn {
+      margin-left: auto;
+      cursor: pointer;
+      opacity: 0.75;
+      transition: all 0.2s ease;
+      padding: 5px 7px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pin-btn:hover {
+      opacity: 1;
+      background-color: var(--bg-hover);
+      transform: scale(1.12);
+    }
+
+    .pin-btn svg {
+      width: 17px;
+      height: 17px;
+      fill: var(--accent-orange);
+    }
+
+    .chat-body {
+      padding-left: 40px;
+      color: var(--fg-primary);
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .req-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      position: relative;
+      padding: 8px 10px;
+      padding-right: 76px;
+      margin-bottom: 10px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--accent-danger);
+      border-radius: 8px;
+      line-height: 1.55;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .req-card:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .req-author {
+      color: var(--accent-primary);
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .req-text {
+      color: var(--accent-danger);
+      word-break: break-word;
+    }
+
+    .req-card.is-done {
+      border-color: var(--accent-success);
+    }
+
+    .req-card.is-done .req-text {
+      color: var(--accent-success);
+    }
+
+    .req-check-btn {
+      position: absolute;
+      right: 38px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      opacity: 0.8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .req-check-btn:hover {
+      opacity: 1;
+      background-color: var(--bg-hover);
+    }
+
+    .req-check-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: var(--accent-danger);
+      transition: fill 0.2s ease;
+    }
+
+    .req-card.is-done .req-check-btn svg {
+      fill: var(--accent-success);
+    }
+
+    .req-del-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 4px;
+      opacity: 0.7;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .req-del-btn:hover {
+      opacity: 1;
+      background-color: rgba(248, 113, 113, 0.16);
+      transform: translateY(-50%) scale(1.15);
+    }
+
+    .req-del-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: var(--accent-danger);
+    }
+
+    .gift-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .gift-card:hover {
+      background-color: var(--bg-hover);
+      transform: translateX(2px);
+    }
+
+    .gift-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .gift-sender {
+      color: var(--accent-primary);
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .gift-desc {
+      font-size: 12px;
+      color: var(--fg-muted);
+      margin-bottom: 8px;
+    }
+
+    .gift-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gift-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      border: 2px solid var(--border-strong);
+      background-color: var(--bg-hover);
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .gift-stats {
+      flex: 1;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      line-height: 1.55;
+    }
+
+    .gift-stats b {
+      color: var(--accent-primary);
+    }
+
+    .action-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      margin-bottom: 6px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      box-shadow: var(--shadow-sm);
+      font-size: 13px;
+    }
+
+    .action-card:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .action-card.is-temp {
+      opacity: 0.72;
+      color: var(--accent-orange);
+    }
+
+    .action-card .user-avatar {
+      width: 28px;
+      height: 28px;
+    }
+
+    .action-text {
+      flex: 1;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .action-user {
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       6. POPUP THEO DÕI, TOAST & BẢNG XẾP HẠNG
+       ========================================================================== */
+    #watchUserOverlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.65);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+    }
+
+    .watch-modal {
+      background-color: var(--bg-surface);
+      color: var(--fg-primary);
+      padding: 22px 26px;
+      border-radius: 12px;
+      min-width: 320px;
+      max-width: 92vw;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+
+    .watch-title {
+      margin-bottom: 12px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .watch-modal input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      outline: none;
+      font-size: 14px;
+      background-color: var(--bg-input);
+      color: var(--fg-primary);
+    }
+
+    .watch-modal input:focus {
+      border-color: var(--accent-primary);
+    }
+
+    .watch-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+
+    .special-toast {
+      position: fixed;
+      right: 20px;
+      min-width: 290px;
+      max-width: 350px;
+      background: linear-gradient(135deg, #ff0000, #ff6600);
+      color: #ffffff;
+      padding: 15px 18px;
+      border-radius: 14px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: toastSlideIn 0.3s ease;
+      z-index: 9999;
+      cursor: grab;
+    }
+
+    .special-toast.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .special-toast img {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      object-fit: cover;
+    }
+
+    .special-toast a {
+      color: #ffffff;
+      font-weight: 600;
+      text-decoration: underline;
+      word-break: break-word;
+    }
+
+    .toast-content {
+      flex: 1;
+    }
+
+    .toast-time {
+      font-size: 12.5px;
+      margin-top: 5px;
+      opacity: 0.92;
+    }
+
+    .toast-close {
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    @keyframes toastSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(35px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .leaderboard-popup {
+      position: fixed;
+      width: 350px;
+      max-width: 92vw;
+      height: 410px;
+      max-height: 75vh;
+      background-color: var(--bg-surface);
+      color: var(--fg-primary);
+      border: 1px solid var(--accent-primary);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .leaderboard-header {
+      padding: 10px 12px;
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      cursor: move;
+      user-select: none;
+    }
+
+    .leaderboard-close {
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--fg-muted);
+      font-weight: bold;
+    }
+
+    .leaderboard-close:hover {
+      color: var(--fg-primary);
+    }
+
+    .leaderboard-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .leaderboard-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .leaderboard-pos {
+      font-weight: 700;
+      color: var(--fg-muted);
+      width: 22px;
+      text-align: center;
+    }
+
+    .leaderboard-row:nth-child(1) .leaderboard-pos {
+      color: #eab308;
+      font-size: 15px;
+    }
+
+    .leaderboard-row:nth-child(2) .leaderboard-pos {
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    .leaderboard-row:nth-child(3) .leaderboard-pos {
+      color: #d97706;
+      font-size: 14px;
+    }
+
+    .leaderboard-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .leaderboard-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .leaderboard-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .leaderboard-score {
+      font-size: 12px;
+      color: var(--accent-primary);
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       7. RESPONSIVE: TABLET (2 CỘT) & SMARTPHONE (1 CỘT)
+       ========================================================================== */
+    @media (max-width: 1024px) {
+      html,
+      body {
+        height: auto;
+        min-height: 100%;
+        overflow-y: auto;
+      }
+
+      .status-bar {
+        flex-direction: column;
+      }
+
+      .board-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px;
+        height: auto;
+        min-height: calc(100vh - 140px);
+        overflow: visible;
+      }
+
+      .board-panel {
+        height: 460px;
+      }
+
+      #currentLive {
+        margin-left: 0;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .top-bar {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      #username {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .svg-toggle-group {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .svg-toggle-btn {
+        flex: 1;
+        justify-content: center;
+      }
+
+      .action-btn {
+        flex: 1 1 calc(50% - 6px);
+        text-align: center;
+      }
+
+      .board-grid {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+
+      .board-panel {
+        height: 380px;
+      }
+
+      #roomStats {
+        gap: 12px;
+        font-size: 12.5px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="top-bar">
+    <input id="username" placeholder="@LiveID" autocomplete="off">
+    <button type="button" id="connect" class="action-btn">Connect</button>
+    <button type="button" id="clear" class="action-btn">Clear</button>
+
+    <div class="svg-toggle-group" role="group" aria-label="Tùy chọn hiển thị">
+      <button type="button" id="showId" class="svg-toggle-btn" aria-pressed="false" title="Hiển thị ID người dùng">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+        </svg>
+        <span>ID</span>
+      </button>
+
+      <button type="button" id="hideTime" class="svg-toggle-btn" aria-pressed="false" title="Hiển thị thời gian tin nhắn">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+        </svg>
+        <span>Time</span>
+      </button>
+
+      <button type="button" id="theme" class="svg-toggle-btn" aria-pressed="false" title="Đang ở chế độ Dark — Bấm để chuyển sang Light">
+        <svg id="themeIconSvg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z" />
+        </svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+
+    <button type="button" id="showGiftsRank" class="action-btn">Gifts Rank</button>
+    <button type="button" id="showLikesRank" class="action-btn">Likes Rank</button>
+
+    <span id="currentLive"></span>
+  </header>
+
+  <section class="status-bar">
+    <div class="status-cell">
+      <pre id="stateText"></pre>
+    </div>
+    <div class="status-cell">
+      <div id="roomStats"></div>
+    </div>
+  </section>
+
+  <main class="board-grid">
+    <section class="board-panel">
+      <h3>CHAT</h3>
+      <div class="scroll-list">
+        <div id="chat"></div>
+      </div>
+    </section>
+
+    <section class="board-panel">
+      <h3>YÊU CẦU</h3>
+      <div class="scroll-list">
+        <div id="request"></div>
+      </div>
+    </section>
+
+    <section class="board-panel">
+      <h3>GIFTS</h3>
+      <div class="scroll-list">
+        <div id="gifts"></div>
+      </div>
+    </section>
+
+    <section class="board-panel">
+      <h3>ACTIONS</h3>
+      <div class="scroll-list">
+        <div id="actions"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // ==========================================================================
+    // 1. CẤU HÌNH, THAM CHIẾU DOM & TRẠNG THÁI
+    // ==========================================================================
+    const STREAM_BOARD_LIMITS = {
+      CHAT: { max: 2000, batch: 200 },
+      GIFTS: { max: 500, batch: 100 },
+      ACTIONS: { max: 1000, batch: 100 }
+    };
+
+    const CONNECTOR_V25_EVENTS = Object.freeze({
+      ROOM_USER: 'roomUser',
+      MEMBER: 'member',
+      CHAT: 'chat',
+      GIFT: 'gift',
+      LIKE: 'like',
+      FOLLOW: 'follow',
+      SHARE: 'share',
+      STREAM_END: 'streamEnd'
+    });
+
+    const boardElements = {
+      chatContainer: document.getElementById('chat'),
+      requestContainer: document.getElementById('request'),
+      giftsContainer: document.getElementById('gifts'),
+      actionsContainer: document.getElementById('actions'),
+      scrollAreas: document.querySelectorAll('.scroll-list'),
+      streamerBanner: document.getElementById('currentLive'),
+      connectionStatus: document.getElementById('stateText'),
+      roomMetrics: document.getElementById('roomStats'),
+      streamerInput: document.getElementById('username'),
+      toggleIdBtn: document.getElementById('showId'),
+      toggleTimeBtn: document.getElementById('hideTime'),
+      toggleThemeBtn: document.getElementById('theme'),
+      themeSvgPath: document.getElementById('themeIconSvg'),
+      themeTextLabel: document.getElementById('themeLabel'),
+      connectBtn: document.getElementById('connect'),
+      clearBtn: document.getElementById('clear'),
+      giftsRankBtn: document.getElementById('showGiftsRank'),
+      likesRankBtn: document.getElementById('showLikesRank')
+    };
+
+    const readerState = {
+      showUserId: false,
+      showTimestamp: false,
+      useLightMode: false,
+      targetWatchUser: '',
+      localizedGiftMap: {},
+      viewers: 0,
+      likes: 0,
+      diamonds: 0,
+      memberQueueDelayMs: 0,
+      giftScores: {},
+      likeScores: {}
+    };
+
+    const UI_SVGS = {
+      pin: `<svg viewBox="0 0 24 24"><path d="M16 12V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2zm-2 0l-1 1-1-1V4h2v8z"/></svg>`,
+      trash: `<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
+      unchecked: `<svg viewBox="0 0 24 24"><path d="M19 5v14H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>`,
+      checked: `<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
+      moon: `<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>`,
+      sun: `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>`
+    };
+
+    const proxyEndpoint = location.protocol === 'file:' ? 'https://tiktok-chat-reader.zerody.one/' : undefined;
+
+    // ==========================================================================
+    // 2. BRIDGE KẾT NỐI SOCKET CHO TIKTOK-LIVE-CONNECTOR v2.5.0
+    // ==========================================================================
+    class ConnectorSocketBridge {
+      constructor(serverUrl) {
+        this.socket = typeof window.io === 'function'
+          ? window.io(serverUrl)
+          : { on() {}, once() {}, off() {}, emit() {} };
+        this.streamerId = null;
+        this.connectorOptions = null;
+
+        this.socket.on('connect', () => {
+          if (this.streamerId) {
+            this.socket.emit('setUniqueId', this.streamerId, this.connectorOptions);
+          }
+        });
+
+        this.socket.on(CONNECTOR_V25_EVENTS.STREAM_END, () => {
+          this.streamerId = null;
+        });
+
+        this.socket.on('tiktokDisconnected', (reason) => {
+          if (reason && String(reason).includes('LIVE has ended')) {
+            this.streamerId = null;
+          }
+        });
+      }
+
+      connectStream(streamerId, connectorOptions) {
+        if (typeof window.io !== 'function') {
+          return Promise.reject('Socket.IO client chưa sẵn sàng trong môi trường Preview.');
+        }
+
+        this.streamerId = streamerId;
+        this.connectorOptions = connectorOptions || {};
+        this.socket.off('tiktokConnected');
+        this.socket.off('tiktokDisconnected');
+
+        this.socket.on('tiktokDisconnected', (reason) => {
+          if (reason && String(reason).includes('LIVE has ended')) {
+            this.streamerId = null;
+          }
+        });
+
+        this.socket.emit('setUniqueId', this.streamerId, this.connectorOptions);
+
+        return new Promise((resolve, reject) => {
+          this.socket.once('tiktokConnected', resolve);
+          this.socket.once('tiktokDisconnected', reject);
+          setTimeout(() => reject('Connection Timeout'), 15000);
+        });
+      }
+
+      disconnectStream() {
+        this.streamerId = null;
+        this.socket.emit('disconnect_tiktok');
+      }
+
+      subscribeEvent(eventName, callback) {
+        this.socket.on(eventName, callback);
+      }
+    }
+
+    const connectorBridge = new ConnectorSocketBridge(proxyEndpoint);
+
+    // ==========================================================================
+    // 3. TIỆN ÍCH ĐỊNH DẠNG & TẢI TỪ ĐIỂN QUÀ TẶNG
+    // ==========================================================================
+    function sanitizePlainText(input = '') {
+      return String(input).replace(/</g, '&lt;');
+    }
+
+    function createAvatarPlaceholder(label = 'U', size = 64) {
+      const initial = (label || 'U').trim().charAt(0).toUpperCase() || 'U';
+      return `https://ui-avatars.com/api/?name=${encodeURIComponent(initial)}&background=4fc3f7&color=fff&size=${size}`;
+    }
+
+    function formatVietnamTimestamp() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const vnDate = new Date(utcMs + 7 * 3600000);
+      const pad2 = (num) => String(num).padStart(2, '0');
+      return `${pad2(vnDate.getDate())}/${pad2(vnDate.getMonth() + 1)}/${vnDate.getFullYear()} ${pad2(vnDate.getHours())}:${pad2(vnDate.getMinutes())}:${pad2(vnDate.getSeconds())}`;
+    }
+
+    function renderTikTokUserAnchor(user = {}) {
+      const handle = user.uniqueId || '';
+      const name = user.nickname || user.displayName || 'User';
+      return `<a href="https://www.tiktok.com/@${handle}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary); text-decoration: none;">${sanitizePlainText(name)}</a>`;
+    }
+
+    function isGiftStreakInProgress(giftPayload) {
+      return giftPayload.giftType === 1 && !giftPayload.repeatEnd;
+    }
+
+    function extractUserSnapshot(payload = {}) {
+      return {
+        uniqueId: payload.uniqueId || '',
+        userId: payload.userId || '',
+        nickname: payload.nickname || '',
+        profilePictureUrl: payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 64)
+      };
+    }
+
+    async function fetchVietnameseGiftDictionary() {
+      try {
+        const response = await fetch('./vi-VN.json');
+        if (!response.ok) throw new Error(response.statusText);
+        readerState.localizedGiftMap = await response.json();
+      } catch (_) {
+        // Bỏ qua khi chạy Preview độc lập không có vi-VN.json
+      }
+    }
+
+    fetchVietnameseGiftDictionary();
+
+    // ==========================================================================
+    // 4. QUẢN LÝ CUỘN, GIỚI HẠN DÒNG & TRẠNG THÁI HIỂN THỊ
+    // ==========================================================================
+    function pruneOldEntries(listElement, limitRule) {
+      const totalItems = listElement.children.length;
+      if (limitRule.max > 0 && totalItems > limitRule.max) {
+        const deleteCount = Math.min(limitRule.batch, totalItems);
+        const range = document.createRange();
+        range.setStartBefore(listElement.firstChild);
+        range.setEndAfter(listElement.children[deleteCount - 1]);
+        range.deleteContents();
+      }
+    }
+
+    boardElements.scrollAreas.forEach((area) => {
+      area._stickToBottom = true;
+      area.addEventListener('scroll', () => {
+        area._stickToBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 12;
+      });
+    });
+
+    function autoScrollColumn(scrollArea) {
+      if (scrollArea && scrollArea._stickToBottom) {
+        scrollArea.scrollTo({
+          top: scrollArea.scrollHeight,
+          behavior: 'smooth'
+        });
+      }
+    }
+
+    function applyUserMetaVisibility() {
+      const uidDisplay = readerState.showUserId ? 'inline' : 'none';
+      const timeDisplay = readerState.showTimestamp ? 'inline' : 'none';
+      document.querySelectorAll('.msg-uid').forEach((node) => {
+        node.style.display = uidDisplay;
+      });
+      document.querySelectorAll('.msg-time').forEach((node) => {
+        node.style.display = timeDisplay;
+      });
+    }
+
+    function updateRoomMetricsDisplay() {
+      boardElements.roomMetrics.innerHTML = `
+        <div><strong>Viewers:</strong> <b>${readerState.viewers.toLocaleString()}</b></div>
+        <div><strong>Likes:</strong> <b>${readerState.likes.toLocaleString()}</b></div>
+        <div><strong>Diamonds:</strong> <b>${readerState.diamonds.toLocaleString()}</b></div>
+      `;
+    }
+
+    function resetBoardData({ clearUsername = false, destroyLeaderboards = false } = {}) {
+      boardElements.chatContainer.innerHTML = '';
+      boardElements.requestContainer.innerHTML = '';
+      boardElements.giftsContainer.innerHTML = '';
+      boardElements.actionsContainer.innerHTML = '';
+      boardElements.streamerBanner.innerHTML = '';
+      boardElements.connectionStatus.innerHTML = '';
+
+      if (clearUsername) {
+        boardElements.streamerInput.value = '';
+      }
+
+      readerState.giftScores = {};
+      readerState.likeScores = {};
+      readerState.viewers = 0;
+      readerState.likes = 0;
+      readerState.diamonds = 0;
+
+      if (destroyLeaderboards) {
+        document.getElementById('popup_gifts_rank')?.remove();
+        document.getElementById('popup_likes_rank')?.remove();
+      } else {
+        document.querySelectorAll('.leaderboard-list').forEach((list) => list.replaceChildren());
+      }
+
+      updateRoomMetricsDisplay();
+    }
+
+    boardElements.requestContainer.addEventListener('click', (event) => {
+      const deleteBtn = event.target.closest('.req-del-btn');
+      if (deleteBtn) {
+        deleteBtn.closest('.req-card')?.remove();
+        return;
+      }
+
+      const checkBtn = event.target.closest('.req-check-btn');
+      if (checkBtn) {
+        const card = checkBtn.closest('.req-card');
+        const isDone = card.classList.toggle('is-done');
+        checkBtn.innerHTML = isDone ? UI_SVGS.checked : UI_SVGS.unchecked;
+      }
+    });
+
+    // ==========================================================================
+    // 5. BẢNG XẾP HẠNG QUÀ TẶNG & LƯỢT THÍCH
+    // ==========================================================================
+    function recordGiftLeaderboard(user, diamondTotal) {
+      const key = user.userId || user.uniqueId;
+      if (!key) return;
+      if (!readerState.giftScores[key]) {
+        readerState.giftScores[key] = { user, diamonds: 0 };
+      }
+      readerState.giftScores[key].diamonds += diamondTotal;
+      if (document.getElementById('popup_gifts_rank')) {
+        renderGiftsLeaderboard();
+      }
+    }
+
+    function recordLikeLeaderboard(user, likeDelta) {
+      const key = user.userId || user.uniqueId;
+      if (!key) return;
+      if (!readerState.likeScores[key]) {
+        readerState.likeScores[key] = { user, likes: 0 };
+      }
+      readerState.likeScores[key].likes += likeDelta;
+      if (document.getElementById('popup_likes_rank')) {
+        renderLikesLeaderboard();
+      }
+    }
+
+    function toggleLeaderboardWindow(boardKey, headingText, leftOffset, topOffset) {
+      const popupId = `popup_${boardKey}`;
+      const currentPopup = document.getElementById(popupId);
+      if (currentPopup) {
+        currentPopup.remove();
+        return;
+      }
+
+      const popup = document.createElement('div');
+      popup.id = popupId;
+      popup.className = 'leaderboard-popup';
+      popup.innerHTML = `
+        <div class="leaderboard-header">
+          <span>${sanitizePlainText(headingText)}</span>
+          <span class="leaderboard-close">✕</span>
+        </div>
+        <div class="leaderboard-list" id="list_${boardKey}"></div>
+      `;
+      popup.querySelector('.leaderboard-close').onclick = () => popup.remove();
+      document.body.appendChild(popup);
+
+      if (leftOffset) popup.style.left = leftOffset;
+      if (topOffset) popup.style.top = topOffset;
+
+      attachDragBehavior(popup, '.leaderboard-close, .leaderboard-list');
+    }
+
+    function renderGiftsLeaderboard() {
+      const listEl = document.getElementById('list_gifts_rank');
+      if (!listEl) return;
+      const sortedEntries = Object.values(readerState.giftScores).sort((a, b) => b.diamonds - a.diamonds);
+
+      if (!sortedEntries.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
+        return;
+      }
+
+      listEl.innerHTML = sortedEntries.map((item, index) => {
+        const avatarSrc = item.user.profilePictureUrl || createAvatarPlaceholder(item.user.uniqueId, 64);
+        return `
+          <div class="leaderboard-row">
+            <span class="leaderboard-pos">${index + 1}</span>
+            <img class="leaderboard-avatar" src="${avatarSrc}" alt="">
+            <div class="leaderboard-info">
+              <span class="leaderboard-name">${renderTikTokUserAnchor(item.user)}</span>
+              <span class="leaderboard-score">💎 ${item.diamonds.toLocaleString()} (Diamonds)</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLikesLeaderboard() {
+      const listEl = document.getElementById('list_likes_rank');
+      if (!listEl) return;
+      const sortedEntries = Object.values(readerState.likeScores).sort((a, b) => b.likes - a.likes);
+
+      if (!sortedEntries.length) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--fg-muted);padding-top:20px;">Chưa có dữ liệu</div>';
+        return;
+      }
+
+      listEl.innerHTML = sortedEntries.map((item, index) => {
+        const avatarSrc = item.user.profilePictureUrl || createAvatarPlaceholder(item.user.uniqueId, 64);
+        return `
+          <div class="leaderboard-row">
+            <span class="leaderboard-pos">${index + 1}</span>
+            <img class="leaderboard-avatar" src="${avatarSrc}" alt="">
+            <div class="leaderboard-info">
+              <span class="leaderboard-name">${renderTikTokUserAnchor(item.user)}</span>
+              <span class="leaderboard-score">❤️ ${item.likes.toLocaleString()} (Likes)</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================================================
+    // 6. HIỂN THỊ CHAT, YÊU CẦU GHIM, QUÀ TẶNG & HÀNH ĐỘNG
+    // ==========================================================================
+    function addChatMessageCard(payload, messageText, textColor = '') {
+      pruneOldEntries(boardElements.chatContainer, STREAM_BOARD_LIMITS.CHAT);
+      const card = document.createElement('div');
+      card.className = 'chat-msg';
+      const avatarSrc = payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 128);
+      const timeLabel = formatVietnamTimestamp();
+
+      card.innerHTML = `
+        <div class="chat-meta">
+          <img class="user-avatar" src="${avatarSrc}" alt="">
+          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span>
+          <span class="msg-author">${renderTikTokUserAnchor(payload)}</span>
+          <span class="msg-uid" style="display: ${readerState.showUserId ? 'inline' : 'none'}">@${sanitizePlainText(payload.uniqueId || payload.userId || '')}</span>
+          <span class="pin-btn" title="Ghim yêu cầu">${UI_SVGS.pin}</span>
+        </div>
+        <div class="chat-body" style="${textColor ? `color:${textColor}` : ''}">${sanitizePlainText(messageText)}</div>
+      `;
+
+      card.querySelector('.pin-btn').onclick = () => createPinnedRequest(payload, messageText, card);
+      boardElements.chatContainer.appendChild(card);
+      autoScrollColumn(boardElements.chatContainer.parentElement);
+    }
+
+    function createPinnedRequest(payload, requestContent, originChatCard) {
+      originChatCard.classList.add('selected');
+      const reqCard = document.createElement('div');
+      reqCard.className = 'req-card';
+      const timeLabel = formatVietnamTimestamp();
+
+      reqCard.innerHTML = `
+        <div><span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span>
+<span class="req-author">${renderTikTokUserAnchor(payload)}</span>: <span class="req-text">${sanitizePlainText(requestContent)}</span></div>
+        <span class="req-check-btn" title="Đánh dấu hoàn thành">${UI_SVGS.unchecked}</span>
+        <button type="button" class="req-del-btn" title="Xóa yêu cầu">${UI_SVGS.trash}</button>
+      `;
+      boardElements.requestContainer.appendChild(reqCard);
+      autoScrollColumn(boardElements.requestContainer.parentElement);
+    }
+
+    function addGiftCard(giftPayload) {
+      pruneOldEntries(boardElements.giftsContainer, STREAM_BOARD_LIMITS.GIFTS);
+      const vnGiftName = readerState.localizedGiftMap[`live_gift_${giftPayload.giftId}`];
+      const giftTitle = vnGiftName || giftPayload.giftName || `Gift #${giftPayload.giftId}`;
+      const streakToken = `${giftPayload.userId}_${giftPayload.giftId}`;
+      const existingStreakCard = boardElements.giftsContainer.querySelector(`[data-streakid="${streakToken}"]`);
+      const streakActive = isGiftStreakInProgress(giftPayload);
+      const repeatTotal = Number(giftPayload.repeatCount || 1);
+      const diamondTotal = Number((giftPayload.diamondCount || 0) * repeatTotal);
+      const timeLabel = formatVietnamTimestamp();
+
+      const card = document.createElement('div');
+      card.className = 'gift-card';
+      if (streakActive) {
+        card.setAttribute('data-streakid', streakToken);
+      }
+
+      card.innerHTML = `
+        <img class="user-avatar" src="${giftPayload.profilePictureUrl || createAvatarPlaceholder(giftPayload.uniqueId, 64)}" alt="">
+        <div class="gift-body">
+          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span><div class="gift-sender">${renderTikTokUserAnchor(giftPayload)}</div>
+          <div class="gift-desc">đã gửi ${sanitizePlainText(giftTitle)}</div>
+          <div class="gift-meta-row">
+            <img class="gift-thumb" src="${giftPayload.giftPictureUrl || ''}" alt="">
+            <div class="gift-stats">
+              <div>Name: <b>${sanitizePlainText(giftTitle)}</b> (ID: ${sanitizePlainText(giftPayload.giftId)})</div>
+              <div>Repeat: <b style="${streakActive ? 'color:var(--accent-danger)' : ''}">x${repeatTotal.toLocaleString()}</b></div>
+              <div>Cost: <b>${diamondTotal.toLocaleString()} Diamonds</b></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (existingStreakCard) {
+        existingStreakCard.replaceWith(card);
+      } else {
+        boardElements.giftsContainer.appendChild(card);
+      }
+      autoScrollColumn(boardElements.giftsContainer.parentElement);
+    }
+
+    function addActionCard(payload, actionLabel, labelColor = '', temporaryItem = false) {
+      pruneOldEntries(boardElements.actionsContainer, STREAM_BOARD_LIMITS.ACTIONS);
+      const card = document.createElement('div');
+      card.className = temporaryItem ? 'action-card is-temp' : 'action-card';
+      const avatarSrc = payload.profilePictureUrl || createAvatarPlaceholder(payload.uniqueId, 64);
+      const timeLabel = formatVietnamTimestamp();
+
+      card.innerHTML = `
+        <img class="user-avatar" src="${avatarSrc}" alt="">
+        <div class="action-text">
+          <span class="msg-time" style="display: ${readerState.showTimestamp ? 'inline' : 'none'}">[${timeLabel}]</span><span class="action-user">${renderTikTokUserAnchor(payload)}</span>:
+          <span style="${labelColor ? `color:${labelColor}` : ''}">${sanitizePlainText(actionLabel)}</span>
+        </div>
+      `;
+
+      boardElements.actionsContainer.appendChild(card);
+      autoScrollColumn(boardElements.actionsContainer.parentElement);
+
+      if (temporaryItem) {
+        card.style.transition = 'opacity 1s ease';
+        card.style.opacity = '1';
+        setTimeout(() => {
+          if (card.parentNode) {
+            card.style.opacity = '0';
+            setTimeout(() => card.remove(), 1000);
+          }
+        }, 6000);
+      }
+    }
+
+    function updateStreamerBanner(ownerInfo) {
+      if (!ownerInfo) return;
+      const handle = ownerInfo.display_id || ownerInfo.uniqueId || ownerInfo.username || '';
+      const displayName = ownerInfo.nickname || ownerInfo.displayName || 'Unknown';
+      const avatarSrc =
+        ownerInfo.avatar_large?.url_list?.[0] ??
+        ownerInfo.avatar_medium?.url_list?.[0] ??
+        ownerInfo.avatar_thumb?.url_list?.[0] ??
+        createAvatarPlaceholder(displayName, 128);
+
+      boardElements.chatContainer.innerHTML = '';
+      boardElements.requestContainer.innerHTML = '';
+      boardElements.giftsContainer.innerHTML = '';
+      boardElements.actionsContainer.innerHTML = '';
+
+      boardElements.streamerBanner.innerHTML = `
+        <b>Live:</b>
+        <img src="${avatarSrc}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
+        <b>${renderTikTokUserAnchor({ uniqueId: handle, nickname: displayName })}</b>
+        <span style="color:var(--fg-muted);">@${sanitizePlainText(handle)}</span>
+      `;
+    }
+
+    // ==========================================================================
+    // 7. ĐĂNG KÝ SỰ KIỆN WEBCAST (PHÙ HỢP tiktok-live-connector v2.5.0)
+    // ==========================================================================
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.ROOM_USER, (payload) => {
+      if (typeof payload.viewerCount === 'number') {
+        readerState.viewers = payload.viewerCount;
+        updateRoomMetricsDisplay();
+      }
+      if (payload.owner) {
+        updateStreamerBanner(payload.owner);
+      }
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.MEMBER, (payload) => {
+      let stepWait = 250;
+      if (readerState.memberQueueDelayMs > 500) stepWait = 100;
+      if (readerState.memberQueueDelayMs > 1000) stepWait = 0;
+      readerState.memberQueueDelayMs += stepWait;
+
+      setTimeout(() => {
+        readerState.memberQueueDelayMs = Math.max(0, readerState.memberQueueDelayMs - stepWait);
+        if (readerState.targetWatchUser && payload.uniqueId?.toLowerCase() === readerState.targetWatchUser) {
+          addActionCard(payload, 'JOINED!', '#ff0000', false);
+          showWatchedUserAlert(payload);
+        }
+        addActionCard(payload, 'joined', '#f39c12', true);
+      }, readerState.memberQueueDelayMs);
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.CHAT, (payload) => {
+      addChatMessageCard(payload, payload.comment);
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.GIFT, (giftPayload) => {
+      if (!isGiftStreakInProgress(giftPayload) && giftPayload.diamondCount > 0) {
+        const totalDiamonds = giftPayload.diamondCount * giftPayload.repeatCount;
+        readerState.diamonds += totalDiamonds;
+        updateRoomMetricsDisplay();
+        recordGiftLeaderboard(extractUserSnapshot(giftPayload), totalDiamonds);
+      }
+      addGiftCard(giftPayload);
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.LIKE, (payload) => {
+      if (typeof payload.totalLikeCount === 'number') {
+        readerState.likes = payload.totalLikeCount;
+        updateRoomMetricsDisplay();
+      }
+      if (typeof payload.likeCount === 'number') {
+        addActionCard(payload, `đã thả ❤️ x${payload.likeCount}`, '#447dd4');
+        recordLikeLeaderboard(extractUserSnapshot(payload), payload.likeCount);
+      }
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.FOLLOW, (payload) => {
+      const followText = (payload.defaultPattern || 'đã follow').replace('{0:user}', '').trim();
+      addActionCard(payload, followText, '#ff005e');
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.SHARE, (payload) => {
+      const shareText = (payload.defaultPattern || 'đã chia sẻ').replace('{0:user}', '').trim();
+      addActionCard(payload, shareText, '#2fb816');
+    });
+
+    connectorBridge.subscribeEvent(CONNECTOR_V25_EVENTS.STREAM_END, () => {
+      boardElements.connectionStatus.textContent = 'Stream ended.';
+    });
+
+    // ==========================================================================
+    // 8. THEO DÕI USER ĐẶC BIỆT, ALERT TOAST & KÉO THẢ POPUP
+    // ==========================================================================
+    function openWatchUserDialog() {
+      document.getElementById('watchUserOverlay')?.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'watchUserOverlay';
+      overlay.innerHTML = `
+        <div class="watch-modal">
+          <div class="watch-title">Nhập Username hoặc link TikTok</div>
+          <input type="text" id="watchUserField" value="${sanitizePlainText(readerState.targetWatchUser)}" autofocus>
+          <div class="watch-hint">Enter để lưu • ESC để đóng</div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      const field = document.getElementById('watchUserField');
+      field.focus();
+      field.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          normalizeAndStoreWatchUser(field.value);
+          overlay.remove();
+        } else if (e.key === 'Escape') {
+          overlay.remove();
+        }
+      });
+    }
+
+    function normalizeAndStoreWatchUser(rawInput) {
+      let cleaned = (rawInput || '').trim().toLowerCase();
+      if (!cleaned) return;
+      if (cleaned.includes('tiktok.com')) {
+        const matched = cleaned.match(/@([a-z0-9._]+)/);
+        if (matched?.[1]) cleaned = matched[1];
+      }
+      if (cleaned.startsWith('@')) {
+        cleaned = cleaned.slice(1);
+      }
+      readerState.targetWatchUser = cleaned;
+    }
+
+    function showWatchedUserAlert(userPayload) {
+      const alertBox = document.createElement('div');
+      alertBox.className = 'special-toast';
+      alertBox.style.top = `${20 + document.querySelectorAll('.special-toast').length * 108}px`;
+      const avatarSrc = userPayload.profilePictureUrl || createAvatarPlaceholder(userPayload.uniqueId, 128);
+
+      alertBox.innerHTML = `
+        <span class="toast-close">✕</span>
+        <img src="${avatarSrc}" alt="">
+        <div class="toast-content">
+          <a href="https://www.tiktok.com/@${sanitizePlainText(userPayload.uniqueId || '')}" target="_blank" rel="noopener noreferrer">${sanitizePlainText(userPayload.nickname || 'User')}</a>
+          <div class="toast-time">Time: ${formatVietnamTimestamp()}</div>
+        </div>
+      `;
+
+      alertBox.querySelector('.toast-close').onclick = (e) => {
+        e.stopPropagation();
+        alertBox.remove();
+        realignAlertStack();
+      };
+
+      document.body.appendChild(alertBox);
+      attachDragBehavior(alertBox, '.toast-close');
+    }
+
+    function realignAlertStack() {
+      document.querySelectorAll('.special-toast').forEach((box, idx) => {
+        box.style.top = `${20 + idx * 108}px`;
+      });
+    }
+
+    function attachDragBehavior(targetEl, blockedSelector) {
+      let isPointerDown = false;
+      let grabOffsetX = 0;
+      let grabOffsetY = 0;
+
+      targetEl.addEventListener('mousedown', (e) => {
+        if (blockedSelector && e.target.closest(blockedSelector)) return;
+        isPointerDown = true;
+        targetEl.classList.add('is-dragging');
+        const bounds = targetEl.getBoundingClientRect();
+        grabOffsetX = e.clientX - bounds.left;
+        grabOffsetY = e.clientY - bounds.top;
+        targetEl.style.right = 'auto';
+        targetEl.style.left = `${bounds.left}px`;
+        targetEl.style.top = `${bounds.top}px`;
+        document.addEventListener('mousemove', handleDragMove);
+        document.addEventListener('mouseup', handleDragRelease);
+      });
+
+      function handleDragMove(e) {
+        if (!isPointerDown) return;
+        targetEl.style.left = `${e.clientX - grabOffsetX}px`;
+        targetEl.style.top = `${e.clientY - grabOffsetY}px`;
+      }
+
+      function handleDragRelease() {
+        isPointerDown = false;
+        targetEl.classList.remove('is-dragging');
+        document.removeEventListener('mousemove', handleDragMove);
+        document.removeEventListener('mouseup', handleDragRelease);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'u') {
+        e.preventDefault();
+        openWatchUserDialog();
+      }
+    });
+
+    // ==========================================================================
+    // 9. SỰ KIỆN NÚT BẤM & SVG TOGGLE
+    // ==========================================================================
+    function handleConnectClick() {
+      const handle = boardElements.streamerInput.value.trim();
+      if (!handle) {
+        boardElements.connectionStatus.textContent = 'Vui lòng nhập username!';
+        return;
+      }
+
+      resetBoardData({ clearUsername: false, destroyLeaderboards: false });
+      boardElements.connectionStatus.textContent = 'Đang kết nối...';
+
+      connectorBridge
+        .connectStream(handle, {
+          enableExtendedGiftInfo: true,
+          fetchRoomInfoOnConnect: true
+        })
+        .then((roomMeta) => {
+          boardElements.connectionStatus.textContent = `Connected to roomId: ${roomMeta.roomId}`;
+          const streamOwner = roomMeta?.data?.owner || roomMeta?.roomInfo?.data?.owner;
+          if (streamOwner) updateStreamerBanner(streamOwner);
+          readerState.viewers = 0;
+          readerState.likes = 0;
+          readerState.diamonds = 0;
+          updateRoomMetricsDisplay();
+        })
+        .catch((err) => {
+          boardElements.connectionStatus.textContent = err;
+        });
+    }
+
+    function syncToggleButtonState(btn, activeFlag) {
+      btn.classList.toggle('is-active', activeFlag);
+      btn.setAttribute('aria-pressed', String(activeFlag));
+    }
+
+    function syncThemeToggleUi() {
+      const isLight = Boolean(readerState.useLightMode);
+      document.documentElement.classList.toggle('light', isLight);
+      syncToggleButtonState(boardElements.toggleThemeBtn, isLight);
+      boardElements.themeSvgPath.innerHTML = isLight ? UI_SVGS.sun : UI_SVGS.moon;
+      boardElements.themeTextLabel.textContent = isLight ? 'Light' : 'Dark';
+      boardElements.toggleThemeBtn.title = isLight
+        ? 'Đang ở chế độ Light — Bấm để chuyển sang Dark'
+        : 'Đang ở chế độ Dark — Bấm để chuyển sang Light';
+    }
+
+    boardElements.toggleIdBtn.addEventListener('click', () => {
+      readerState.showUserId = !readerState.showUserId;
+      syncToggleButtonState(boardElements.toggleIdBtn, readerState.showUserId);
+      applyUserMetaVisibility();
+    });
+
+    boardElements.toggleTimeBtn.addEventListener('click', () => {
+      readerState.showTimestamp = !readerState.showTimestamp;
+      syncToggleButtonState(boardElements.toggleTimeBtn, readerState.showTimestamp);
+      applyUserMetaVisibility();
+    });
+
+    boardElements.toggleThemeBtn.addEventListener('click', () => {
+      readerState.useLightMode = !readerState.useLightMode;
+      syncThemeToggleUi();
+    });
+
+    boardElements.connectBtn.onclick = handleConnectClick;
+    boardElements.streamerInput.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') handleConnectClick();
+    });
+
+    boardElements.clearBtn.onclick = () => {
+      resetBoardData({ clearUsername: true, destroyLeaderboards: true });
+    };
+
+    boardElements.giftsRankBtn.onclick = () => {
+      toggleLeaderboardWindow('gifts_rank', 'Gift Leaderboard', '400px', '145px');
+      renderGiftsLeaderboard();
+    };
+
+    boardElements.likesRankBtn.onclick = () => {
+      toggleLeaderboardWindow('likes_rank', 'Likes Leaderboard', '780px', '145px');
+      renderLikesLeaderboard();
+    };
+
+    // Khởi tạo hiển thị ban đầu
+    syncThemeToggleUi();
+    applyUserMetaVisibility();
+    updateRoomMetricsDisplay();
+  </script>
+</body>
+
+</html>
