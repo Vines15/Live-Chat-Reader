@@ -1739,23 +1739,22 @@
 
     function renderGift(data) {
       const giftKey = `live_gift_${data.giftId}`;
-      const giftNameVN = state.giftDictionary[giftKey];
+      const giftName = state.giftDictionary[giftKey] || data.giftName || `Gift #${data.giftId}`;
       trimContainer(dom.giftsDiv, UI_CONFIG.GIFTS);
-      const streakId = data.userId.toString() + '_' + data.giftId;
+      const streakId = `${data.userId}_${data.giftId}`;
       const existingStreak = dom.giftsDiv.querySelector(`[data-streakid="${streakId}"]`);
       const div = document.createElement('div');
       div.className = 'event-card gift-card';
       if (isPendingStreak(data)) div.setAttribute('data-streakid', streakId);
-      const giftDisplayName = giftNameVN || data.giftName || `Gift #${data.giftId}`;
       div.innerHTML = `
         ${renderAvatarImg(data, 'user-avatar', '4fc3f7', 128)}
         <div class="gift-body">
-          ${timeBadgeHtml()}<div class="gift-sender">${generateUsernameLink(data)}</div>
-          <div class="gift-desc">đã gửi ${sanitize(giftDisplayName)}</div>
+          <div class="gift-sender">${timeBadgeHtml()}${generateUsernameLink(data)}</div>
+          <div class="gift-desc">đã gửi ${sanitize(giftName)}</div>
           <div class="gift-meta-row">
             <img class="gift-thumb" src="${data.giftPictureUrl || ''}" alt="">
             <div class="gift-stats">
-              <div>Name: <b>${sanitize(giftDisplayName)}</b> (ID: ${sanitize(data.giftId)})</div>
+              <div>Name: <b>${sanitize(giftName)}</b> (ID: ${sanitize(data.giftId)})</div>
               <div>Repeat: <b style="${isPendingStreak(data) ? 'color:var(--accent-danger)' : ''}">x${data.repeatCount.toLocaleString()}</b></div>
               <div>Cost: <b>${(data.diamondCount * data.repeatCount).toLocaleString()} Diamonds</b></div>
             </div>
