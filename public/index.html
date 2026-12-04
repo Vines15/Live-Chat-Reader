@@ -15,8 +15,7 @@
       --bg-app: #0c0e1a;
       --bg-surface: #15192b;
       --bg-panel: #15192b;
-      /*--bg-card: #1a1a2e;*/
-      --bg-card: #16213e;
+      --bg-card: #1a1a2e;
       --bg-card-hover: #232a47;
       --bg-header: #16213e;
       --bg-hover: #232a47;
@@ -464,14 +463,15 @@
       color: #ffffff;
       border: none;
       border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 11.5px;
-      font-weight: 600;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
       cursor: pointer;
       display: none;
       align-items: center;
-      gap: 5px;
+      justify-content: center;
       transition: transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
     }
 
@@ -1472,8 +1472,7 @@
       const btn = panel._newItemBtn;
       if (!btn) return;
       if (scrollContainer._unreadCount > 0 && !isAtBottom(scrollContainer)) {
-        const colName = panel.dataset.colName || 'Mục';
-        btn.textContent = `${colName} mới (${scrollContainer._unreadCount})`;
+        btn.textContent = `(${scrollContainer._unreadCount})`;
         btn.classList.add('visible');
       } else {
         scrollContainer._unreadCount = 0;
@@ -1515,7 +1514,9 @@
 
     function scrollIfNeeded(containerParent) {
       const panel = containerParent.closest('.event-column');
-      if (containerParent._autoScrollEnabled) {
+      const atBottom = isAtBottom(containerParent);
+      if (atBottom || containerParent._autoScrollEnabled) {
+        containerParent._autoScrollEnabled = true;
         containerParent._unreadCount = 0;
         if (panel) syncNewItemButton(panel, containerParent);
         containerParent.scrollTo({
@@ -1737,7 +1738,7 @@
       div.querySelector('.pin-btn').onclick = () => addRequest(data, text, div);
       chatDiv.appendChild(div);
       updateColumnCounts();
-      scrollIfNeeded(chatDiv.parentElement);
+      scrollIfNeeded(chatDiv);
     }
 
     function addRequest(data, text, chatEl) {
@@ -1753,7 +1754,7 @@
       `;
       reqDiv.appendChild(d);
       updateColumnCounts();
-      scrollIfNeeded(reqDiv.parentElement);
+      scrollIfNeeded(reqDiv);
     }
 
     function renderGift(data) {
@@ -1785,7 +1786,7 @@
       if (existingStreak) existingStreak.replaceWith(div);
       else giftsDiv.appendChild(div);
       updateColumnCounts();
-      scrollIfNeeded(giftsDiv.parentElement);
+      scrollIfNeeded(giftsDiv);
     }
 
     function renderAction(data, text, color = '', isTemporary = false, actionType = 'other') {
@@ -1807,7 +1808,7 @@
       `;
       actionsDiv.appendChild(div);
       updateColumnCounts();
-      scrollIfNeeded(actionsDiv.parentElement);
+      scrollIfNeeded(actionsDiv);
       if (isTemporary) {
         div.style.transition = 'opacity 1s ease';
         div.style.opacity = '1';
